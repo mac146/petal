@@ -34,7 +34,7 @@ export const FOODS: Food[] = [
   { id: "fish", name: "Fish", aka: "machli", goodSourceOf: ["b12", "vitamin_d", "protein"], styles: ["nonveg"], allergens: ["fish"], source: "IFCT-2017", reviewed: false },
   { id: "chicken", name: "Chicken", goodSourceOf: ["b12", "protein"], styles: ["nonveg"], source: "IFCT-2017", reviewed: false },
   { id: "palak", name: "Palak (spinach)", goodSourceOf: ["iron", "folate"], styles: ["veg", "egg", "nonveg", "vegan"], pairing: "Add lemon or tomato: vitamin C helps your body take in the iron.", source: "IFCT-2017", reviewed: false },
-  { id: "methi", name: "Methi leaves", goodSourceOf: ["iron", "folate", "fibre"], styles: ALL, pairing: "Lovely in roti dough or with aloo.", source: "IFCT-2017", reviewed: false },
+  { id: "methi", name: "Methi leaves", goodSourceOf: ["iron", "folate", "fibre"], styles: ALL, pairing: "Lovely in roti dough or as methi thepla.", source: "IFCT-2017", reviewed: false },
   { id: "rajma", name: "Rajma", goodSourceOf: ["iron", "protein", "fibre", "folate"], styles: ["veg", "egg", "nonveg", "vegan"], pairing: "With rice and a squeeze of lemon.", source: "IFCT-2017", reviewed: false },
   { id: "chole", name: "Chole (chickpeas)", goodSourceOf: ["iron", "protein", "fibre", "folate"], styles: ALL, source: "IFCT-2017", reviewed: false },
   { id: "dal", name: "Dal (any)", goodSourceOf: ["protein", "iron", "fibre", "folate"], styles: ALL, pairing: "A squeeze of lemon on top helps iron absorption.", source: "NIN-2024", reviewed: false },
@@ -54,14 +54,17 @@ export const FOODS: Food[] = [
 ];
 
 /** Meal add-ons built around what people already eat. */
-export const ADD_ONS = [
+export const ADD_ONS: { meal: string; addOn: string; foods: string[]; styles?: FoodStyle[] }[] = [
   { meal: "Roti, sabzi, dal", addOn: "a bowl of curd", foods: ["curd"] },
   { meal: "Dal-chawal", addOn: "a squeeze of lemon on the dal", foods: ["dal", "orange"] },
   { meal: "Rice with rajma or chole", addOn: "a side of palak or methi", foods: ["palak", "methi"] },
   { meal: "Roti", addOn: "a bajra, ragi or besan roti now and then", foods: ["bajra", "ragi", "besan"] },
   { meal: "Dosa or idli", addOn: "sambar with vegetables and peanut or til chutney", foods: ["sambar", "peanuts", "til"] },
-  { meal: "Noodles or fried rice", addOn: "paneer, egg or extra vegetables tossed in", foods: ["paneer", "egg"] },
-  { meal: "Fast food", addOn: "a glass of lassi or buttermilk, or a fruit, alongside", foods: ["milk", "guava"] },
+  { meal: "Noodles or fried rice", addOn: "an egg tossed in", foods: ["egg"] },
+  { meal: "Noodles or fried rice", addOn: "paneer or extra vegetables tossed in", foods: ["paneer"] },
+  { meal: "Noodles or fried rice", addOn: "tofu or extra vegetables tossed in", foods: [], styles: ["vegan"] as FoodStyle[] },
+  { meal: "Fast food", addOn: "a glass of lassi or buttermilk alongside", foods: ["milk"] },
+  { meal: "Fast food", addOn: "a fruit alongside, like guava or an orange", foods: ["guava", "orange"] },
   { meal: "Evening snack", addOn: "roasted chana, peanuts or a few dates", foods: ["chana", "peanuts", "dates"] },
 ];
 

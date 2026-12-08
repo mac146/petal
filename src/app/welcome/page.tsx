@@ -32,7 +32,7 @@ const FOODS: { name: string; styles?: FoodStyle[] }[] = [
   { name: "Idli or dosa" }, { name: "Rajma or chole" }, { name: "Paneer", styles: ["veg", "egg", "nonveg", "jain"] },
   { name: "Curd", styles: ["veg", "egg", "nonveg", "jain"] }, { name: "Eggs", styles: ["egg", "nonveg"] },
   { name: "Chicken", styles: ["nonveg"] }, { name: "Fish", styles: ["nonveg"] }, { name: "Chinese" },
-  { name: "Fast food" }, { name: "Maggi" }, { name: "Fruit" }, { name: "Chai" },
+  { name: "Fast food" }, { name: "Maggi" }, { name: "Fruit" }, { name: "Chai", styles: ["veg", "egg", "nonveg", "jain"] },
 ];
 
 const HELP: { label: string; concern: string; focus: Nutrient[]; forWomen?: boolean }[] = [

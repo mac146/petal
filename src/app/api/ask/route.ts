@@ -4,6 +4,7 @@ import { companion } from "@/lib/ai/agents";
 import { isOverloaded, isRateLimit, runAgent } from "@/lib/ai/gemini";
 import type { ReportData } from "@/lib/ai/tools";
 import { checkInput, checkOutput, SAFE_DEFAULT } from "@/lib/ai/safety";
+import { STYLE_RULE, styleClash } from "@/lib/diet";
 
 type Msg = { role: "user" | "petal"; text: string };
 
@@ -27,15 +28,25 @@ export async function POST(req: Request) {
     parts: [{ text: m.text }],
   }));
 
+  const style = person?.foodStyle ?? "veg";
+  const agent = { ...companion, instructions: `${companion.instructions}\n\nTheir food style: ${STYLE_RULE[style]}` };
+  const ctx = { report: validReport(report), profile: person };
+  const ok = (t: string) => Boolean(t) && checkOutput(t) && !styleClash(t, style);
+
   try {
-    let out = await runAgent(companion, history, { report: validReport(report), profile: person });
-    // 3. Output check; one retry, then a safe default.
-    if (!out.text || !checkOutput(out.text)) {
-      out = await runAgent(companion, [
+    let out = await runAgent(agent, history, ctx);
+    // 3. Output check (safety words and food style); one retry, then a safe default.
+    if (!ok(out.text)) {
+      const clash = out.text ? styleClash(out.text, style) : null;
+      if (clash) console.warn(`[ask] reply didn't fit food style ${style}: ${clash}`);
+      out = await runAgent(agent, [
         ...history,
-        { role: "user", parts: [{ text: "(Please answer again in Petal's voice, about adding foods, with no numbers about food or body.)" }] },
-      ], { report: validReport(report), profile: person });
-      if (!out.text || !checkOutput(out.text)) out = { text: SAFE_DEFAULT, actions: out.actions };
+        {
+          role: "user",
+          parts: [{ text: `(Please answer again in Petal's voice, about adding foods, with no numbers about food or body. Only suggest foods that fit: ${STYLE_RULE[style]})` }],
+        },
+      ], ctx);
+      if (!ok(out.text)) out = { text: SAFE_DEFAULT, actions: out.actions };
     }
     const reply = hit?.level === "support" ? `${hit.message}\n\n${out.text}` : out.text;
     return Response.json({ reply, actions: out.actions, safety: hit?.level ?? null });

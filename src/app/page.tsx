@@ -8,7 +8,7 @@ import { Card, Chip, Eyebrow, SourceTag } from "@/components/ui";
 import { ArrowIcon, BellIcon, ChatIcon } from "@/components/Icons";
 import MealsCard from "@/components/MealsCard";
 import { FEEL_KEY, MEALS, MEALS_KEY, currentMeal, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
-import { reminders, weekPlan } from "@/lib/data";
+import { planFor, reminders } from "@/lib/data";
 import { useProfile } from "@/lib/profile";
 import { currentReport, REPORTS_KEY, reportFocus, type SavedReport } from "@/lib/reports";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
@@ -72,7 +72,8 @@ function TodayPage() {
   const hm = `${String(hour).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const next = reminders.find((r) => r.time > hm) ?? reminders[0];
   const moment = hour < 11 ? "Breakfast" : hour < 16 ? "Lunch" : hour < 19 ? "Evening" : "Dinner";
-  const nudge = weekPlan.find((p) => p.moment === moment) ?? weekPlan[0];
+  const plan = planFor(profile.foodStyle);
+  const nudge = plan.find((p) => p.moment === moment) ?? plan[0];
   const current = currentMeal(profile.routine, hm);
   const nextMeal = MEALS.find((m) => !todayMeals[m.id] && MEALS.findIndex((x) => x.id === m.id) > MEALS.findIndex((x) => x.id === current))?.id
     ?? (todayMeals[current] ? null : current);

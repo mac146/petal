@@ -1,6 +1,8 @@
 import "server-only";
-import { profile as sampleProfile, reminders, weekPlan, type Profile } from "@/lib/data";
+import { profile as sampleProfile, reminders, type Profile } from "@/lib/data";
 import { ADD_ONS, FOODS, TERMS, searchFoods, type FoodStyle, type Nutrient } from "@/lib/kb";
+import { planFor } from "@/lib/data";
+import { fitsStyle } from "@/lib/diet";
 
 /**
  * Tools are the abilities agents have. Each one is a Gemini function declaration
@@ -64,7 +66,7 @@ export const TOOLS: Record<string, Tool> = {
     name: "get_plan",
     description: "Get this week's plan: small food add-ons tied to moments of the day, each with its reason and source.",
     parameters: { type: "object", properties: {} },
-    run: () => weekPlan,
+    run: (_a, ctx) => planFor((ctx.profile ?? sampleProfile).foodStyle),
   },
 
   search_foods: {
@@ -87,10 +89,12 @@ export const TOOLS: Record<string, Tool> = {
         style: (a.food_style as FoodStyle | undefined) ?? profile.foodStyle,
         exclude,
       }).map(({ name, aka, goodSourceOf, pairing, source }) => ({ name, aka, goodSourceOf, pairing, source }));
+      const style = (a.food_style as FoodStyle | undefined) ?? profile.foodStyle;
+      const fitting = ADD_ONS.filter((x) => (!x.styles || x.styles.includes(style)) && fitsStyle(x.addOn, style));
       const meal = String(a.meal ?? "").toLowerCase();
       const addOns = meal
-        ? ADD_ONS.filter((x) => x.meal.toLowerCase().split(/[ ,-]+/).some((w) => w.length > 2 && meal.includes(w)))
-        : ADD_ONS;
+        ? fitting.filter((x) => x.meal.toLowerCase().split(/[ ,-]+/).some((w) => w.length > 2 && meal.includes(w)))
+        : fitting;
       return { foods, addOns };
     },
   },

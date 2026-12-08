@@ -4,9 +4,10 @@ import ClientOnly from "@/components/ClientOnly";
 import { useState } from "react";
 import { Card, Eyebrow, PageTitle, SourceTag } from "@/components/ui";
 import { CheckIcon, PlusIcon } from "@/components/Icons";
-import { weekPlan, type PlanItem } from "@/lib/data";
+import { planFor, type PlanItem } from "@/lib/data";
 import { useProfile } from "@/lib/profile";
 import { ADD_ONS } from "@/lib/kb";
+import { fitsStyle } from "@/lib/diet";
 import { useStored, weekKeys } from "@/lib/store";
 
 const MOMENTS: PlanItem["moment"][] = ["Breakfast", "Lunch", "Evening", "Dinner", "Anytime"];
@@ -30,7 +31,7 @@ function PlanPage() {
 
       <div className="space-y-6">
         {MOMENTS.map((m) => {
-          const items = weekPlan.filter((p) => p.moment === m);
+          const items = planFor(profile.foodStyle).filter((p) => p.moment === m);
           if (!items.length) return null;
           return (
             <section key={m}>
@@ -83,8 +84,8 @@ function PlanPage() {
         <section>
           <Eyebrow>Ideas for meals you love</Eyebrow>
           <div className="-mx-5 mt-2 flex snap-x scroll-px-5 gap-3 overflow-x-auto px-5 pb-2 [scrollbar-width:none]">
-            {ADD_ONS.map((a) => (
-              <div key={a.meal} className="w-[220px] shrink-0 snap-start rounded-card bg-marigold-soft/70 p-4">
+            {ADD_ONS.filter((a) => (!a.styles || a.styles.includes(profile.foodStyle)) && fitsStyle(a.addOn, profile.foodStyle)).map((a) => (
+              <div key={a.meal + a.addOn} className="w-[220px] shrink-0 snap-start rounded-card bg-marigold-soft/70 p-4">
                 <p className="text-[12.5px] font-semibold uppercase tracking-wide text-marigold-deep">{a.meal}</p>
                 <p className="mt-2 font-display text-[17px] leading-snug">+ {a.addOn}</p>
               </div>

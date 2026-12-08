@@ -1,4 +1,5 @@
 import { CHECKIN_GROUPS, NUTRIENT_WORDS, type FoodStyle, type Nutrient } from "./kb";
+import { fitsStyle } from "./diet";
 
 export type MealId = "breakfast" | "lunch" | "snack" | "dinner";
 export type Item = { name: string; groups: string[] };
@@ -23,23 +24,25 @@ export const MEALS: { id: MealId; label: string; routine: "breakfast" | "lunch" 
 ];
 
 const EGG: FoodStyle[] = ["egg", "nonveg"];
+const NOT_JAIN: FoodStyle[] = ["veg", "egg", "nonveg", "vegan"];
+const NOT_VEGAN: FoodStyle[] = ["veg", "egg", "nonveg", "jain"];
 /** Everyday dishes to tap instead of typing. Most-eaten dishes from the person's own history come first. */
 const COMMON: Record<MealId, { name: string; styles?: FoodStyle[] }[]> = {
   breakfast: [
     { name: "Poha" }, { name: "Aloo paratha" }, { name: "Bread omelette", styles: EGG }, { name: "Boiled eggs", styles: EGG },
-    { name: "Idli sambar" }, { name: "Upma" }, { name: "Oats" }, { name: "Chai" }, { name: "Bread butter" },
+    { name: "Idli sambar" }, { name: "Upma" }, { name: "Oats" }, { name: "Chai", styles: NOT_VEGAN }, { name: "Bread butter" },
   ],
   lunch: [
     { name: "Roti dal sabzi" }, { name: "Dal chawal" }, { name: "Rajma chawal" }, { name: "Chole" }, { name: "Curd" },
     { name: "Salad" }, { name: "Khichdi" }, { name: "Thali" },
   ],
   snack: [
-    { name: "Chai" }, { name: "Biscuits" }, { name: "A fruit" }, { name: "Roasted chana" }, { name: "Samosa" },
+    { name: "Chai", styles: NOT_VEGAN }, { name: "Biscuits" }, { name: "A fruit" }, { name: "Roasted chana" }, { name: "Samosa", styles: NOT_JAIN },
     { name: "Maggi" }, { name: "Sprouts chaat" },
   ],
   dinner: [
     { name: "Roti sabzi" }, { name: "Dal chawal" }, { name: "Paneer sabzi" }, { name: "Egg curry", styles: EGG },
-    { name: "Chicken curry", styles: ["nonveg"] }, { name: "Dosa" }, { name: "Noodles" }, { name: "Pizza" }, { name: "Khichdi" },
+    { name: "Chicken curry", styles: ["nonveg"] }, { name: "Dosa" }, { name: "Noodles" }, { name: "Pizza", styles: NOT_VEGAN }, { name: "Khichdi" },
   ],
 };
 
@@ -52,7 +55,7 @@ export function quickPicks(meal: MealId, style: FoodStyle, history: Record<strin
     }
   }
   const mine = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([n]) => n);
-  const common = COMMON[meal].filter((c) => !c.styles || c.styles.includes(style)).map((c) => c.name);
+  const common = COMMON[meal].filter((c) => (!c.styles || c.styles.includes(style)) && fitsStyle(c.name, style)).map((c) => c.name);
   const seen = new Set<string>();
   return [...mine, ...common].filter((n) => !seen.has(n.toLowerCase()) && seen.add(n.toLowerCase())).slice(0, max);
 }
@@ -73,11 +76,14 @@ const shift = (t: string, mins: number) => {
 const ADD_TO: { re: RegExp; idea: string; styles?: FoodStyle[] }[] = [
   { re: /maggi|noodle|chowmein|hakka/i, idea: "an egg or a handful of peas cooked into the noodles", styles: EGG },
   { re: /maggi|noodle|chowmein|hakka/i, idea: "a handful of peas or some paneer cooked into the noodles" },
+  { re: /maggi|noodle|chowmein|hakka/i, idea: "a handful of peas or some tofu cooked into the noodles", styles: ["vegan"] },
   { re: /pizza|burger|sandwich/i, idea: "a glass of buttermilk or a fruit alongside" },
+  { re: /pizza|burger|sandwich/i, idea: "a fruit alongside, like guava or an orange" },
   { re: /momo/i, idea: "a bowl of clear soup or a fruit alongside" },
   { re: /samosa|pakora|kachori|chips|biscuit/i, idea: "a fruit or a handful of roasted chana alongside" },
   { re: /dosa|idli|uttapam/i, idea: "an extra bowl of sambar, which brings dal" },
   { re: /paratha/i, idea: "a bowl of curd with the paratha" },
+  { re: /paratha/i, idea: "some peanut or til chutney with the paratha" },
 ];
 
 const MEAL_WORD: Record<MealId, string> = { breakfast: "breakfast", lunch: "lunch", snack: "your evening snack", dinner: "dinner" };
@@ -114,7 +120,7 @@ export function reflectDay(day: DayMeals, focus: Nutrient[], style: FoodStyle, n
   // An idea for the next meal: first an add-on to a quick meal they had, else a focus nutrient still missing.
   const when = nextMeal ? `At ${MEAL_WORD[nextMeal]}` : "Tomorrow";
   const allText = eaten.map((m) => day[m.id]!.items.map((i) => i.name).join(" ") + " " + day[m.id]!.note).join(" ");
-  const addOn = ADD_TO.find((a) => a.re.test(allText) && (!a.styles || a.styles.includes(style)));
+  const addOn = ADD_TO.find((a) => a.re.test(allText) && (!a.styles || a.styles.includes(style)) && fitsStyle(a.idea, style));
   const missing = focus.find((n) => !covered.has(n));
   const idea = addOn
     ? `Next time, try ${addOn.idea}.`
@@ -124,14 +130,16 @@ export function reflectDay(day: DayMeals, focus: Nutrient[], style: FoodStyle, n
   return { line, idea };
 }
 
-const nextIdea = (n: Nutrient, style: FoodStyle) =>
-  n === "b12" && !EGG.includes(style) ? "a bowl of curd or a glass of milk would bring some B12" : NEXT_IDEA[n];
-const NEXT_IDEA: Partial<Record<Nutrient, string>> = {
-  b12: "an egg or a bowl of curd would bring some B12",
-  iron: "a bowl of dal with a squeeze of lemon helps with iron",
-  vitamin_d: "a few minutes in the daylight helps with vitamin D",
-  calcium: "a glass of buttermilk adds calcium",
+/** Ideas for a nutrient still missing today, in order; the first that fits their food style is used. */
+const NEXT_IDEAS: Partial<Record<Nutrient, string[]>> = {
+  b12: ["an egg or a bowl of curd would bring some B12", "a bowl of curd or a glass of milk would bring some B12", "a glass of fortified soy milk would bring some B12"],
+  iron: ["a bowl of dal with a squeeze of lemon helps with iron"],
+  vitamin_d: ["a few minutes in the daylight helps with vitamin D"],
+  calcium: ["a glass of buttermilk adds calcium", "some til chutney or a ragi roti adds calcium"],
+  fibre: ["a bajra or ragi roti adds fibre"],
+  folate: ["some palak or methi brings folate"],
 };
+const nextIdea = (n: Nutrient, style: FoodStyle) => NEXT_IDEAS[n]?.find((i) => fitsStyle(i, style));
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const joinAnd = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
