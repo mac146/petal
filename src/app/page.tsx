@@ -8,7 +8,8 @@ import { Card, Chip, Eyebrow, SourceTag } from "@/components/ui";
 import { ArrowIcon, BellIcon, ChatIcon } from "@/components/Icons";
 import MealsCard from "@/components/MealsCard";
 import { FEEL_KEY, MEALS, MEALS_KEY, currentMeal, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
-import { profile, reminders, weekPlan } from "@/lib/data";
+import { reminders, weekPlan } from "@/lib/data";
+import { useProfile } from "@/lib/profile";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
 import { NUMBER_WORDS } from "@/lib/reflect";
 
@@ -19,6 +20,7 @@ const EATING: { id: Eating; label: string }[] = [
 ];
 
 function TodayPage() {
+  const [profile] = useProfile();
   const [meals, setMeals] = useStored<Record<string, DayMeals>>(MEALS_KEY, {});
   const [feel, setFeel] = useStored<Record<string, Eating>>(FEEL_KEY, {});
   const [oldCheckins] = useStored<Record<string, unknown>>("petal.checkins", {});
@@ -37,13 +39,30 @@ function TodayPage() {
   yesterday.setDate(now.getDate() - 1);
   const hardDays = week.filter((k) => feel[k] === "less" || feel[k] === "hard").length;
 
+  // Read fresh from storage: a background refine can land after other meals were saved.
+  const freshMeals = (): Record<string, DayMeals> => {
+    try {
+      return JSON.parse(localStorage.getItem(MEALS_KEY) ?? "{}");
+    } catch {
+      return {};
+    }
+  };
+
   function saveMeal(id: MealId, meal: Meal | null) {
     const wasOpen = logged(today);
-    const next: DayMeals = { ...todayMeals };
+    const all = freshMeals();
+    const next: DayMeals = { ...all[today] };
     if (meal) next[id] = meal;
     else delete next[id];
-    setMeals({ ...meals, [today]: next });
+    setMeals({ ...all, [today]: next });
     if (!wasOpen && meal) setJustBloomed(todayIdx);
+  }
+
+  function refineMeal(id: MealId, note: string, items: Meal["items"]) {
+    const all = freshMeals();
+    const m = all[today]?.[id];
+    if (!m || m.note !== note) return;
+    setMeals({ ...all, [today]: { ...all[today], [id]: { ...m, items } } });
   }
 
   const hour = now.getHours();
@@ -129,6 +148,7 @@ function TodayPage() {
         routine={profile.routine}
         current={current}
         onSave={saveMeal}
+        onRefine={refineMeal}
       />
 
       {cares.map((c, i) => (

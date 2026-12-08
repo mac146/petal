@@ -1,3 +1,4 @@
+import { profile as sampleProfile, type Profile } from "@/lib/data";
 import type { Content } from "@google/genai";
 import { companion } from "@/lib/ai/agents";
 import { isOverloaded, isRateLimit, runAgent } from "@/lib/ai/gemini";
@@ -9,7 +10,8 @@ type Msg = { role: "user" | "petal"; text: string };
 export const maxDuration = 60;
 
 export async function POST(req: Request) {
-  const { messages, report } = (await req.json()) as { messages: Msg[]; report?: ReportData };
+  const { messages, report, profile } = (await req.json()) as { messages: Msg[]; report?: ReportData; profile?: unknown };
+  const person = validProfile(profile);
   const last = messages.at(-1);
   if (!last || last.role !== "user" || !last.text.trim()) {
     return Response.json({ error: "Empty message" }, { status: 400 });
@@ -17,7 +19,7 @@ export async function POST(req: Request) {
 
   // 1. Fixed safety rules first. A warning sign stops here.
   const hit = checkInput(last.text);
-  if (hit?.level === "urgent") return Response.json({ reply: hit.message, safety: hit.level, actions: [] });
+  if (hit?.level === "urgent" || hit?.answer) return Response.json({ reply: hit.message, safety: hit.level, actions: [] });
 
   // 2. Companion agent with its tools. Only the recent conversation is sent.
   const history: Content[] = messages.slice(-10).map((m) => ({
@@ -26,13 +28,13 @@ export async function POST(req: Request) {
   }));
 
   try {
-    let out = await runAgent(companion, history, { report: validReport(report) });
+    let out = await runAgent(companion, history, { report: validReport(report), profile: person });
     // 3. Output check; one retry, then a safe default.
     if (!out.text || !checkOutput(out.text)) {
       out = await runAgent(companion, [
         ...history,
         { role: "user", parts: [{ text: "(Please answer again in Petal's voice, about adding foods, with no numbers about food or body.)" }] },
-      ], { report: validReport(report) });
+      ], { report: validReport(report), profile: person });
       if (!out.text || !checkOutput(out.text)) out = { text: SAFE_DEFAULT, actions: out.actions };
     }
     const reply = hit?.level === "support" ? `${hit.message}\n\n${out.text}` : out.text;
@@ -70,4 +72,35 @@ function validReport(r: unknown): ReportData | undefined {
       plain: typeof x.plain === "string" ? x.plain.slice(0, 160) : undefined,
     }));
   return results.length ? { lab: rep.lab.slice(0, 80), date: rep.date.slice(0, 10), results } : undefined;
+}
+
+const STYLES = ["veg", "egg", "nonveg", "jain", "vegan"];
+const str = (v: unknown, max = 40) => String(v ?? "").slice(0, max);
+const list = (v: unknown) => (Array.isArray(v) ? v.slice(0, 20).map((x) => str(x)).filter(Boolean) : []);
+const time = (v: unknown, d: string) => (typeof v === "string" && /^\d{2}:\d{2}$/.test(v) ? v : d);
+
+/** Accept only the profile fields tools use, with sane sizes. */
+function validProfile(p: unknown): Profile | undefined {
+  if (!p || typeof p !== "object") return undefined;
+  const o = p as Record<string, unknown>;
+  const r = (o.routine ?? {}) as Record<string, unknown>;
+  return {
+    ...sampleProfile,
+    name: str(o.name, 30) || sampleProfile.name,
+    age: Number.isFinite(Number(o.age)) ? Math.max(10, Math.min(100, Number(o.age))) : sampleProfile.age,
+    concerns: list(o.concerns),
+    focus: list(o.focus).filter((n) => ["iron", "b12", "vitamin_d", "calcium", "folate", "vitamin_c", "fibre", "protein"].includes(n)) as Profile["focus"],
+    foodStyle: (STYLES.includes(String(o.foodStyle)) ? o.foodStyle : sampleProfile.foodStyle) as Profile["foodStyle"],
+    allergies: list(o.allergies),
+    dislikes: list(o.dislikes),
+    usualFoods: list(o.usualFoods),
+    routine: {
+      wake: time(r.wake, sampleProfile.routine.wake),
+      breakfast: time(r.breakfast, sampleProfile.routine.breakfast),
+      lunch: time(r.lunch, sampleProfile.routine.lunch),
+      snack: time(r.snack, sampleProfile.routine.snack),
+      dinner: time(r.dinner, sampleProfile.routine.dinner),
+      sleep: time(r.sleep, sampleProfile.routine.sleep),
+    },
+  };
 }

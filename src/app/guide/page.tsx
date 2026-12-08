@@ -132,9 +132,11 @@ export default function GuidePage() {
         title="Me"
         when="Once, then whenever things change"
         steps={[
-          <>Check your food style, allergies and foods you never want suggested.</>,
-          <>Set your meal times. Reminders follow them.</>,
+          <>Tap <B>Edit</B> next to <B>Your details</B> to set your name, food style, allergies and foods you never want suggested.</>,
+          <>Tap <B>Edit</B> next to <B>Your day</B> to set your meal times. Today&apos;s meals and reminders follow them.</>,
           <>Turn on discreet wording if others may see your phone.</>,
+          <>Seeing a doctor? Open <B>Summary for your doctor</B> and tap <B>Save as PDF or print</B>.</>,
+          <><B>Delete everything</B> removes all your data from this phone. Petal asks before it deletes.</>,
         ]}
       />
 
@@ -145,7 +147,7 @@ export default function GuidePage() {
           <em>add</em>. It is not a doctor.
         </p>
         <p className="mt-3 rounded-2xl bg-petal-soft p-4 text-[14.5px] leading-relaxed text-[#8f3f2b]">
-          Fainting, chest pain, trouble breathing or very heavy bleeding? Call <B>112</B> now. Feeling very low? Call
+          Fainting, chest pain, trouble breathing or very heavy bleeding? Call <B>108</B> for an ambulance, or <B>112</B> for any emergency. Feeling very low? Call
           Tele-MANAS on <B>14416</B>, free, any time.
         </p>
       </Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { readProfile } from "@/lib/profile";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowIcon, BackIcon, CheckIcon } from "@/components/Icons";
@@ -81,7 +82,7 @@ export default function AskPage() {
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.map(({ role, text }) => ({ role, text })), report: latestSaved() }),
+        body: JSON.stringify({ messages: next.map(({ role, text }) => ({ role, text })), report: latestSaved(), profile: readProfile() }),
       });
       const data = await res.json();
       setMessages([...next, { role: "petal", text: data.reply, actions: data.actions, safety: data.safety }]);
@@ -188,7 +189,7 @@ export default function AskPage() {
             <ArrowIcon width={19} height={19} />
           </button>
         </div>
-        <p className="mt-2 text-center text-[11.5px] text-ink-3">Petal is not a doctor. Urgent? Call 112.</p>
+        <p className="mt-2 text-center text-[11.5px] text-ink-3">Petal is not a doctor. Ambulance: 108 · Emergency: 112.</p>
       </form>
     </div>
   );

@@ -1,5 +1,5 @@
 import "server-only";
-import { profile, latestReport, reminders, weekPlan } from "@/lib/data";
+import { profile as sampleProfile, latestReport, reminders, weekPlan, type Profile } from "@/lib/data";
 import { ADD_ONS, FOODS, TERMS, searchFoods, type FoodStyle, type Nutrient } from "@/lib/kb";
 
 /**
@@ -15,7 +15,7 @@ export type ReportData = {
   results: { test: string; value: number; unit: string; low: number | null; high: number | null; plain?: string }[];
 };
 /** Per-request context: what tools did, and the person's latest checked report if they have one. */
-export type ToolCtx = { actions: Action[]; report?: ReportData };
+export type ToolCtx = { actions: Action[]; report?: ReportData; profile?: Profile };
 
 export type Tool = {
   name: string;
@@ -35,8 +35,8 @@ export const TOOLS: Record<string, Tool> = {
     description:
       "Get the person's profile: first name, age, health concerns, nutrients their reports flag, food style, allergies, dislikes, the foods they usually eat, and daily routine times.",
     parameters: { type: "object", properties: {} },
-    run: () => {
-      const { name, age, concerns, focus, foodStyle, allergies, dislikes, usualFoods, routine } = profile;
+    run: (_a, ctx) => {
+      const { name, age, concerns, focus, foodStyle, allergies, dislikes, usualFoods, routine } = ctx.profile ?? sampleProfile;
       return { name, age, concerns, focus, foodStyle, allergies, dislikes, usualFoods, routine };
     },
   },
@@ -78,7 +78,8 @@ export const TOOLS: Record<string, Tool> = {
         meal: { type: "string", description: "Optional meal the person already eats, e.g. 'dal-chawal' or 'noodles'." },
       },
     },
-    run: (a) => {
+    run: (a, ctx) => {
+      const profile = ctx.profile ?? sampleProfile;
       const exclude = [...profile.allergies, ...profile.dislikes];
       const foods = searchFoods({
         nutrient: a.nutrient as Nutrient | undefined,

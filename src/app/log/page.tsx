@@ -1,7 +1,6 @@
 "use client";
 
 import ClientOnly from "@/components/ClientOnly";
-import { useState } from "react";
 import { Card, Chip, Eyebrow, PageTitle } from "@/components/ui";
 import { profile } from "@/lib/data";
 import { dayKey, useStored } from "@/lib/store";
@@ -26,18 +25,13 @@ function LogPage() {
   const [cycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
   const today = dayKey();
   const saved = logs[today];
-  const [draft, setDraft] = useState<DayLog | null>(null);
-  const log: DayLog = draft ?? saved ?? { feel: [] };
+  const log: DayLog = saved ?? { feel: [] };
 
-  const set = (patch: Partial<DayLog>) => setDraft({ ...log, ...patch });
+  // Every tap saves straight away; there is no Save button to forget.
+  const set = (patch: Partial<DayLog>) => setLogs({ ...logs, [today]: { ...log, ...patch } });
   const pick = (k: "energy" | "sleep" | "flow" | "pain", v: string) => set({ [k]: log[k] === v ? undefined : v });
   const toggleFeel = (v: string) =>
     set({ feel: log.feel.includes(v) ? log.feel.filter((x) => x !== v) : [...log.feel, v] });
-
-  function save() {
-    setLogs({ ...logs, [today]: log });
-    setDraft(null);
-  }
 
   // Last 28 days strip for cycle tracking
   const days = Array.from({ length: 28 }, (_, i) => {
@@ -145,14 +139,9 @@ function LogPage() {
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={save}
-        disabled={!draft}
-        className="min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper transition active:scale-[0.99] disabled:bg-line disabled:text-ink-3"
-      >
-        {saved && !draft ? "Saved for today" : "Save"}
-      </button>
+      <p className="text-center text-[13px] text-ink-3">
+        {saved ? "Saved for today. Tap again to change." : "Each tap is saved straight away."}
+      </p>
     </div>
   );
 }

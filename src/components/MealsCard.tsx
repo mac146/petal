@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Card, Chip, Eyebrow } from "@/components/ui";
 import { CheckIcon, PlusIcon } from "@/components/Icons";
 import { matchGroups } from "@/lib/meal-words";
+import { checkInput } from "@/lib/ai/safety";
 import { MEALS, quickPicks, type DayMeals, type Meal, type MealId } from "@/lib/meals";
 import type { FoodStyle } from "@/lib/kb";
 
@@ -15,13 +16,14 @@ type Props = {
   routine: Record<string, string>;
   current: MealId;
   onSave: (id: MealId, meal: Meal | null) => void;
+  /** Called when the meal reader answers later; applied only if the meal wasn't changed meanwhile. */
+  onRefine: (id: MealId, note: string, items: Meal["items"]) => void;
 };
 
 /** Breakfast, lunch, snack and dinner as separate rows, each logged whenever it suits the person. */
-export default function MealsCard({ day, yesterday, history, style, routine, current, onSave }: Props) {
+export default function MealsCard({ day, yesterday, history, style, routine, current, onSave, onRefine }: Props) {
   const [open, setOpen] = useState<MealId | null>(null);
   const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
 
   function start(id: MealId) {
     setOpen(id);
@@ -36,28 +38,31 @@ export default function MealsCard({ day, yesterday, history, style, routine, cur
     });
   }
 
-  async function save(id: MealId) {
+  /** Saves at once on the phone; the meal reader names the foods better in the background. */
+  function save(id: MealId) {
     const note = text.trim();
     if (!note) return;
-    setSaving(true);
-    // Instant offline read, replaced by the meal reader when it answers.
-    let meal: Meal = { note, items: note.split(/,|\band\b|\+/i).map((n) => n.trim()).filter(Boolean).map((n) => ({ name: n, groups: matchGroups(n) })) };
-    try {
-      const res = await fetch("/api/meal", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: note }),
-        signal: AbortSignal.timeout(20_000),
-      });
-      const read = (await res.json()) as { foods: { name: string; groups: string[] }[]; safety: Meal["care"] | null };
-      if (read.foods?.length) meal = { ...meal, items: read.foods };
-      if (read.safety) meal.care = read.safety;
-    } catch {
-      // Offline or Gemini busy: keep the word match.
-    }
-    setSaving(false);
-    onSave(id, meal);
+    const items = note
+      .split(/,|\band\b|\baur\b|\bwith\b|\+/i)
+      .map((n) => n.trim())
+      .filter(Boolean)
+      .map((n) => ({ name: n, groups: matchGroups(n) }));
+    const care = checkInput(note) ?? undefined;
+    onSave(id, { note, items, ...(care ? { care } : {}) });
     setOpen(null);
+    fetch("/api/meal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: note }),
+      signal: AbortSignal.timeout(45_000),
+    })
+      .then((r) => r.json())
+      .then((read: { foods?: Meal["items"] }) => {
+        if (read.foods?.length) onRefine(id, note, read.foods);
+      })
+      .catch(() => {
+        // Offline or Gemini busy: the word match stays.
+      });
   }
 
   const fmt = (t: string) => {
@@ -135,10 +140,10 @@ export default function MealsCard({ day, yesterday, history, style, routine, cur
                   <button
                     type="button"
                     onClick={() => save(m.id)}
-                    disabled={saving || !text.trim()}
+                    disabled={!text.trim()}
                     className="mt-4 min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper transition active:scale-[0.99] disabled:bg-line disabled:text-ink-3"
                   >
-                    {saving ? "Reading what you had…" : `Save ${m.label.toLowerCase()}`}
+                    {`Save ${m.label.toLowerCase()}`}
                   </button>
                   <div className="mt-1 flex justify-center gap-4">
                     <button

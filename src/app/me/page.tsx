@@ -2,13 +2,32 @@
 
 import ClientOnly from "@/components/ClientOnly";
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { Card, Eyebrow, PageTitle, Toggle } from "@/components/ui";
+import { useRouter } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import Sheet from "@/components/Sheet";
+import { Card, Chip, Eyebrow, PageTitle, Toggle } from "@/components/ui";
 import { ArrowIcon, LockIcon } from "@/components/Icons";
-import { profile } from "@/lib/data";
+import type { Profile } from "@/lib/data";
+import type { FoodStyle } from "@/lib/kb";
+import { deleteEverything, useProfile } from "@/lib/profile";
 import { useStored } from "@/lib/store";
 
-const STYLE_LABEL = { veg: "Vegetarian", egg: "Vegetarian + egg", nonveg: "Non-vegetarian", jain: "Jain", vegan: "Vegan" };
+const STYLE_LABEL: Record<FoodStyle, string> = {
+  veg: "Vegetarian",
+  egg: "Vegetarian + egg",
+  nonveg: "Non-vegetarian",
+  jain: "Jain",
+  vegan: "Vegan",
+};
+
+const MEAL_TIMES: { key: keyof Profile["routine"]; label: string }[] = [
+  { key: "wake", label: "Wake up" },
+  { key: "breakfast", label: "Breakfast" },
+  { key: "lunch", label: "Lunch" },
+  { key: "snack", label: "Evening snack" },
+  { key: "dinner", label: "Dinner" },
+  { key: "sleep", label: "Sleep" },
+];
 
 function Row({ label, value, children }: { label: string; value?: ReactNode; children?: ReactNode }) {
   return (
@@ -19,49 +38,84 @@ function Row({ label, value, children }: { label: string; value?: ReactNode; chi
   );
 }
 
+function EditLink({ onClick, label }: { onClick: () => void; label: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label={label} className="min-h-11 px-1 text-[14px] font-medium text-marigold-deep">
+      Edit
+    </button>
+  );
+}
+
+const t = (s: string) => {
+  const [h, m] = s.split(":").map(Number);
+  const d = new Date();
+  d.setHours(h, m);
+  return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+};
+const joinList = (xs: string[], none: string) => (xs.length ? xs.join(", ") : none);
+
 function MePage() {
+  const router = useRouter();
+  const [profile, setProfile] = useProfile();
   const [cycleOn, setCycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
   const [push, setPush] = useStored<boolean>("petal.push", false);
   const [discreet, setDiscreet] = useStored<boolean>("petal.discreet", false);
+  const [editing, setEditing] = useState<"details" | "times" | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   async function enablePush(v: boolean) {
     if (v && "Notification" in window) {
       const p = await Notification.requestPermission();
       setPush(p === "granted");
+      if (p === "denied") setNotice("Notifications are blocked. Allow them for this site in Chrome's site settings.");
       return;
     }
     setPush(v);
   }
 
-  const t = (s: string) => {
-    const [h, m] = s.split(":").map(Number);
-    const d = new Date();
-    d.setHours(h, m);
-    return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
-  };
+  function save(p: Profile) {
+    setProfile(p);
+    setEditing(null);
+    setNotice("Saved. Petal will use this from now on.");
+  }
 
   return (
     <div className="animate-rise space-y-4">
-      <PageTitle eyebrow="Me" title={profile.name} sub={`${profile.age} · ${profile.concerns.join(" · ")}`} />
+      <PageTitle
+        eyebrow="Me"
+        title={profile.name}
+        sub={[`${profile.age}`, ...profile.concerns].join(" · ")}
+      />
+
+      {notice && (
+        <p role="status" className="rounded-2xl bg-leaf-soft px-4 py-3 text-[14px] text-leaf">
+          {notice}
+        </p>
+      )}
 
       <Card className="!py-2">
+        <div className="flex items-center justify-between pt-3">
+          <Eyebrow>Your details</Eyebrow>
+          <EditLink onClick={() => setEditing("details")} label="Edit your details" />
+        </div>
         <div className="divide-y divide-line">
           <Row label="Food style" value={STYLE_LABEL[profile.foodStyle]} />
-          <Row label="Usually eats" value={profile.usualFoods.slice(0, 4).join(", ") + "…"} />
-          <Row label="Allergies" value={profile.allergies.length ? profile.allergies.join(", ") : "None"} />
-          <Row label="Never suggest" value={profile.dislikes.join(", ") || "Nothing yet"} />
+          <Row label="Usually eats" value={joinList(profile.usualFoods, "Not added")} />
+          <Row label="Allergies" value={joinList(profile.allergies, "None")} />
+          <Row label="Never suggest" value={joinList(profile.dislikes, "Nothing yet")} />
         </div>
       </Card>
 
       <Card className="!py-2">
-        <div className="pt-3">
+        <div className="flex items-center justify-between pt-3">
           <Eyebrow>Your day</Eyebrow>
+          <EditLink onClick={() => setEditing("times")} label="Edit your meal times" />
         </div>
         <div className="divide-y divide-line">
-          <Row label="Breakfast" value={t(profile.routine.breakfast)} />
-          <Row label="Lunch" value={t(profile.routine.lunch)} />
-          <Row label="Tea break" value={t(profile.routine.snack)} />
-          <Row label="Dinner" value={t(profile.routine.dinner)} />
+          {MEAL_TIMES.filter((m) => m.key !== "wake" && m.key !== "sleep").map((m) => (
+            <Row key={m.key} label={m.label} value={t(profile.routine[m.key])} />
+          ))}
         </div>
       </Card>
 
@@ -91,33 +145,177 @@ function MePage() {
       </Card>
 
       <Link
+        href="/summary"
+        className="flex min-h-14 items-center justify-between rounded-card bg-ink px-5 text-[15.5px] font-medium text-paper"
+      >
+        Summary for your doctor <ArrowIcon width={18} height={18} />
+      </Link>
+
+      <Link
         href="/guide"
         className="flex min-h-14 items-center justify-between rounded-card border border-line bg-card px-5 text-[15.5px] font-medium"
       >
         How to use Petal <ArrowIcon width={18} height={18} />
       </Link>
 
-      <a
-        id="summary"
-        href="#summary"
-        className="flex min-h-14 items-center justify-between rounded-card bg-ink px-5 text-[15.5px] font-medium text-paper"
-      >
-        Doctor summary (PDF) <ArrowIcon width={18} height={18} />
-      </a>
-
       <Card className="!py-2">
         <div className="divide-y divide-line">
-          <Row label="What Petal sends to AI" value="Only what a task needs" />
-          <Row label="Where data is kept" value="India (Mumbai)" />
+          <Row label="Where your data is kept" value="On this phone only" />
+          <Row label="What Petal sends to AI" value="Only what a question needs" />
           <div className="py-3">
-            <button type="button" className="text-[15px] font-medium text-[#a2412c]">
+            <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-11 text-[15px] font-medium text-[#a2412c]">
               Delete everything
             </button>
-            <p className="mt-1 text-[13px] text-ink-3">Removes your account, reports and logs for good.</p>
+            <p className="mt-1 text-[13px] text-ink-3">Removes your meals, reports, logs and details from this phone.</p>
           </div>
         </div>
       </Card>
+
+      {editing === "details" && <DetailsSheet profile={profile} onSave={save} onClose={() => setEditing(null)} />}
+      {editing === "times" && <TimesSheet profile={profile} onSave={save} onClose={() => setEditing(null)} />}
+
+      {confirmDelete && (
+        <Sheet label="Delete everything" onClose={() => setConfirmDelete(false)}>
+          <h2 className="font-display text-[24px] leading-tight">Delete everything?</h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
+            This removes every meal, report, log, reminder and detail Petal has kept on this phone. It can&apos;t be undone.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              deleteEverything();
+              router.push("/");
+            }}
+            className="mt-6 min-h-12 w-full rounded-2xl bg-[#a2412c] text-[15.5px] font-semibold text-white"
+          >
+            Yes, delete everything
+          </button>
+          <button type="button" onClick={() => setConfirmDelete(false)} className="mt-2 min-h-12 w-full text-[15px] text-ink-2">
+            Keep my data
+          </button>
+        </Sheet>
+      )}
     </div>
+  );
+}
+
+const split = (s: string) =>
+  s
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+
+function TextField({ id, label, hint, value, onChange, mode }: { id: string; label: string; hint?: string; value: string; onChange: (v: string) => void; mode?: "numeric" }) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-[14px] font-medium">
+        {label}
+      </label>
+      {hint && <p className="text-[12.5px] text-ink-3">{hint}</p>}
+      <input
+        id={id}
+        value={value}
+        inputMode={mode}
+        onChange={(e) => onChange(e.target.value)}
+        className="mt-1.5 min-h-12 w-full rounded-2xl border border-line bg-card px-4 text-[16px] outline-none focus:border-marigold"
+      />
+    </div>
+  );
+}
+
+function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: (p: Profile) => void; onClose: () => void }) {
+  const [name, setName] = useState(profile.name);
+  const [age, setAge] = useState(String(profile.age));
+  const [style, setStyle] = useState<FoodStyle>(profile.foodStyle);
+  const [usual, setUsual] = useState(profile.usualFoods.join(", "));
+  const [allergies, setAllergies] = useState(profile.allergies.join(", "));
+  const [dislikes, setDislikes] = useState(profile.dislikes.join(", "));
+  const [concerns, setConcerns] = useState(profile.concerns.join(", "));
+  const ageNum = Number(age);
+  const valid = name.trim().length > 0 && Number.isFinite(ageNum) && ageNum >= 10 && ageNum <= 100;
+
+  return (
+    <Sheet label="Edit your details" onClose={onClose} tall>
+      <h2 className="font-display text-[24px] leading-tight">Your details</h2>
+      <p className="mt-1 text-[14px] text-ink-2">Petal uses these to suggest food that fits you. Separate items with commas.</p>
+      <div className="mt-5 space-y-4 pb-6">
+        <TextField id="name" label="Name" value={name} onChange={setName} />
+        <TextField id="age" label="Age" mode="numeric" value={age} onChange={(v) => setAge(v.replace(/\D/g, "").slice(0, 3))} />
+        <div>
+          <p className="text-[14px] font-medium">Food style</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {(Object.keys(STYLE_LABEL) as FoodStyle[]).map((s) => (
+              <Chip key={s} selected={style === s} onClick={() => setStyle(s)}>
+                {STYLE_LABEL[s]}
+              </Chip>
+            ))}
+          </div>
+        </div>
+        <TextField id="usual" label="Foods you usually eat" hint="e.g. roti, rice, dal, sabzi, dosa" value={usual} onChange={setUsual} />
+        <TextField id="allergies" label="Allergies" hint="Leave empty if none" value={allergies} onChange={setAllergies} />
+        <TextField id="dislikes" label="Never suggest" hint="Foods you don't want to see, e.g. karela" value={dislikes} onChange={setDislikes} />
+        <TextField id="concerns" label="What you'd like help with" hint="e.g. low iron, periods, cholesterol" value={concerns} onChange={setConcerns} />
+        {!valid && <p className="text-[13px] text-[#a2412c]">Add your name and an age between 10 and 100.</p>}
+        <button
+          type="button"
+          disabled={!valid}
+          onClick={() =>
+            onSave({
+              ...profile,
+              name: name.trim(),
+              age: ageNum,
+              foodStyle: style,
+              usualFoods: split(usual),
+              allergies: split(allergies),
+              dislikes: split(dislikes),
+              concerns: split(concerns),
+            })
+          }
+          className="min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper disabled:bg-line disabled:text-ink-3"
+        >
+          Save details
+        </button>
+        <button type="button" onClick={onClose} className="min-h-12 w-full text-[15px] text-ink-2">
+          Cancel
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+function TimesSheet({ profile, onSave, onClose }: { profile: Profile; onSave: (p: Profile) => void; onClose: () => void }) {
+  const [routine, setRoutine] = useState(profile.routine);
+  return (
+    <Sheet label="Edit your meal times" onClose={onClose}>
+      <h2 className="font-display text-[24px] leading-tight">Your day</h2>
+      <p className="mt-1 text-[14px] text-ink-2">Today&apos;s meals and reminders follow these times.</p>
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        {MEAL_TIMES.map((m) => (
+          <div key={m.key}>
+            <label htmlFor={`time-${m.key}`} className="block text-[14px] font-medium">
+              {m.label}
+            </label>
+            <input
+              id={`time-${m.key}`}
+              type="time"
+              value={routine[m.key]}
+              onChange={(e) => e.target.value && setRoutine({ ...routine, [m.key]: e.target.value })}
+              className="mt-1.5 min-h-12 w-full rounded-2xl border border-line bg-card px-3 text-[16px] outline-none focus:border-marigold"
+            />
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => onSave({ ...profile, routine })}
+        className="mt-6 min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper"
+      >
+        Save times
+      </button>
+      <button type="button" onClick={onClose} className="mt-2 min-h-12 w-full text-[15px] text-ink-2">
+        Cancel
+      </button>
+    </Sheet>
   );
 }
 

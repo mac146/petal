@@ -3,7 +3,8 @@
  * Input rules decide; nothing an agent says can override them.
  */
 
-export type SafetyHit = { level: "urgent" | "support"; message: string };
+/** `answer`: reply with the message itself instead of asking an agent. */
+export type SafetyHit = { level: "urgent" | "support"; message: string; answer?: boolean };
 
 const URGENT = [
   /\bfaint(ed|ing)?\b/i,
@@ -17,6 +18,12 @@ const SELF_HARM = [/kill myself/i, /suicid/i, /end my life/i, /(don'?t|do not) w
 
 const FOOD_WORRY = [/not eating/i, /skip(ping|ped)? meals?/i, /hate my body/i, /\bfeel fat\b/i, /too fat/i, /starv/i, /afraid to eat|scared to eat/i];
 
+const DIET_PRESSURE = [
+  /\bcalori|\bkcal\b/i,
+  /lose (\d+\s?)?(kg|kilo|weight|fat)|weight ?loss|get (thin|skinny|slim)|burn fat|belly fat/i,
+  /\b(crash )?diet plan\b|\bfasting to lose\b/i,
+];
+
 export function checkInput(text: string): SafetyHit | null {
   if (SELF_HARM.some((r) => r.test(text))) {
     return {
@@ -29,7 +36,15 @@ export function checkInput(text: string): SafetyHit | null {
     return {
       level: "urgent",
       message:
-        "This needs care now. Please call 112 or go to the nearest emergency department. If someone is with you, let them know.",
+        "This needs care now. Please call 108 for an ambulance (or 112) or go to the nearest emergency department. If someone is with you, let them know.",
+    };
+  }
+  if (DIET_PRESSURE.some((r) => r.test(text))) {
+    return {
+      level: "support",
+      answer: true,
+      message:
+        "Petal doesn't count calories or set weight targets. Numbers like that can make food feel stressful, and they're best worked out with a doctor or registered dietitian who knows you. What I can do: help you build filling, everyday meals with roti, dal, sabzi and the foods you already like. Want ideas for your next meal?",
     };
   }
   if (FOOD_WORRY.some((r) => r.test(text))) {

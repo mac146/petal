@@ -19,7 +19,7 @@ export default function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="fixed bottom-0 left-1/2 z-20 w-full max-w-[440px] -translate-x-1/2 border-t border-line bg-paper/92 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-md"
+      className="print:hidden fixed bottom-0 left-1/2 z-20 w-full max-w-[440px] -translate-x-1/2 border-t border-line bg-paper/92 pb-[max(env(safe-area-inset-bottom),8px)] backdrop-blur-md"
     >
       <ul className="grid grid-cols-5">
         {tabs.map(({ href, label, Icon }) => {
