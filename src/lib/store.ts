@@ -90,3 +90,8 @@ export function writeStored<T>(key: string, update: (current: T | null) => T) {
   window.localStorage.setItem(key, JSON.stringify(update(current)));
   listeners.forEach((l) => l());
 }
+
+/** Tell every page that stored data changed (e.g. after restoring a backup). */
+export function notifyStored() {
+  listeners.forEach((l) => l());
+}

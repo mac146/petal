@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Fraunces, Instrument_Sans } from "next/font/google";
 import TabBar from "@/components/TabBar";
 import OnboardingGate from "@/components/OnboardingGate";
+import ServiceWorker from "@/components/ServiceWorker";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main className="px-5 pb-32 pt-[max(env(safe-area-inset-top),20px)]">{children}</main>
           <TabBar />
           <OnboardingGate />
+          <ServiceWorker />
         </div>
       </body>
     </html>

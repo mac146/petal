@@ -56,7 +56,7 @@ export default function GuidePage() {
         <ol className="mt-3 space-y-3">
           <Step n={1}>
             <B>Add Petal to your home screen.</B> In Chrome, tap the ⋮ menu, then <B>Add to home screen</B> or{" "}
-            <B>Install app</B>. It then opens like any other app.
+            <B>Install app</B>. It then opens like any other app, even without internet.
           </Step>
           <Step n={2}>
             <B>Check your reminders</B> in the <B>Me</B> tab. Switch off any meal reminder you don&apos;t want, or add your own, like “drink water at 4”.
@@ -136,6 +136,7 @@ export default function GuidePage() {
           <>Tap <B>Edit</B> next to <B>Your day</B> to set your meal times. Today&apos;s meals and reminders follow them.</>,
           <>Turn on discreet wording if others may see your phone.</>,
           <>Seeing a doctor? Open <B>Summary for your doctor</B> and tap <B>Save as PDF or print</B>.</>,
+          <>Tap <B>Save a backup</B> now and then and keep the file in Drive or WhatsApp. On a new phone, tap <B>Restore a backup</B> on the first screen.</>,
           <><B>Delete everything</B> removes all your data from this phone. Petal asks before it deletes.</>,
         ]}
       />

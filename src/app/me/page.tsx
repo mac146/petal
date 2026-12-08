@@ -11,6 +11,8 @@ import type { Profile } from "@/lib/data";
 import type { FoodStyle } from "@/lib/kb";
 import { deleteEverything, useProfile } from "@/lib/profile";
 import { useStored } from "@/lib/store";
+import RestoreBackup from "@/components/RestoreBackup";
+import { fmtWhen, LAST_BACKUP_KEY, saveBackup } from "@/lib/backup";
 import { fmtTime, MEAL_OFF_KEY, mealReminders, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 
 const STYLE_LABEL: Record<FoodStyle, string> = {
@@ -147,6 +149,8 @@ function MePage() {
         How to use Petal <ArrowIcon width={18} height={18} />
       </Link>
 
+      <BackupCard />
+
       <Card className="!py-2">
         <div className="divide-y divide-line">
           <Row label="Where your data is kept" value="On this phone only" />
@@ -185,6 +189,42 @@ function MePage() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+function BackupCard() {
+  const [last] = useStored<string | null>(LAST_BACKUP_KEY, null);
+  const [status, setStatus] = useState<string | null>(null);
+  const twoWeeksAgo = new Date();
+  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
+  const stale = !last || new Date(last) < twoWeeksAgo;
+
+  return (
+    <Card>
+      <Eyebrow>Your data</Eyebrow>
+      <p className="mt-2 text-[15px] leading-relaxed">
+        Petal keeps everything on this phone. Save a backup now and then, so a new phone or cleared browser doesn&apos;t lose it.
+      </p>
+      <p className={`mt-2 text-[13.5px] ${stale ? "text-marigold-deep" : "text-ink-3"}`}>
+        {last ? `Last backup: ${fmtWhen(last)}` : "No backup yet"}
+      </p>
+      <button
+        type="button"
+        onClick={async () => {
+          const r = await saveBackup();
+          setStatus(r === "shared" ? "Backup shared. Keep it somewhere safe, like Drive." : r === "downloaded" ? "Backup saved to your Downloads." : null);
+        }}
+        className="mt-4 min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper"
+      >
+        Save a backup
+      </button>
+      {status && (
+        <p role="status" className="mt-2 text-[13.5px] text-leaf">
+          {status}
+        </p>
+      )}
+      <RestoreBackup label="Restore from a backup" className="mt-1 min-h-12 w-full text-[15px] font-medium text-ink-2" />
+    </Card>
   );
 }
 
