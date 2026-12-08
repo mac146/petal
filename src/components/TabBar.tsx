@@ -14,7 +14,7 @@ const tabs = [
 
 export default function TabBar() {
   const path = usePathname();
-  if (path.startsWith("/ask")) return null;
+  if (path.startsWith("/ask") || path.startsWith("/welcome")) return null;
 
   return (
     <nav

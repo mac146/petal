@@ -85,7 +85,7 @@ function MePage() {
       <PageTitle
         eyebrow="Me"
         title={profile.name}
-        sub={[`${profile.age}`, ...profile.concerns].join(" · ")}
+        sub={[profile.age ? `${profile.age}` : "", ...profile.concerns].filter(Boolean).join(" · ") || undefined}
       />
 
       {notice && (
@@ -225,14 +225,14 @@ function TextField({ id, label, hint, value, onChange, mode }: { id: string; lab
 
 function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: (p: Profile) => void; onClose: () => void }) {
   const [name, setName] = useState(profile.name);
-  const [age, setAge] = useState(String(profile.age));
+  const [age, setAge] = useState(profile.age ? String(profile.age) : "");
   const [style, setStyle] = useState<FoodStyle>(profile.foodStyle);
   const [usual, setUsual] = useState(profile.usualFoods.join(", "));
   const [allergies, setAllergies] = useState(profile.allergies.join(", "));
   const [dislikes, setDislikes] = useState(profile.dislikes.join(", "));
   const [concerns, setConcerns] = useState(profile.concerns.join(", "));
   const ageNum = Number(age);
-  const valid = name.trim().length > 0 && Number.isFinite(ageNum) && ageNum >= 10 && ageNum <= 100;
+  const valid = name.trim().length > 0 && (age === "" || (ageNum >= 10 && ageNum <= 100));
 
   return (
     <Sheet label="Edit your details" onClose={onClose} tall>
@@ -240,7 +240,7 @@ function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: 
       <p className="mt-1 text-[14px] text-ink-2">Petal uses these to suggest food that fits you. Separate items with commas.</p>
       <div className="mt-5 space-y-4 pb-6">
         <TextField id="name" label="Name" value={name} onChange={setName} />
-        <TextField id="age" label="Age" mode="numeric" value={age} onChange={(v) => setAge(v.replace(/\D/g, "").slice(0, 3))} />
+        <TextField id="age" label="Age" hint="Optional" mode="numeric" value={age} onChange={(v) => setAge(v.replace(/\D/g, "").slice(0, 3))} />
         <div>
           <p className="text-[14px] font-medium">Food style</p>
           <div className="mt-2 flex flex-wrap gap-2">
@@ -255,7 +255,7 @@ function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: 
         <TextField id="allergies" label="Allergies" hint="Leave empty if none" value={allergies} onChange={setAllergies} />
         <TextField id="dislikes" label="Never suggest" hint="Foods you don't want to see, e.g. karela" value={dislikes} onChange={setDislikes} />
         <TextField id="concerns" label="What you'd like help with" hint="e.g. low iron, periods, cholesterol" value={concerns} onChange={setConcerns} />
-        {!valid && <p className="text-[13px] text-[#a2412c]">Add your name and an age between 10 and 100.</p>}
+        {!valid && <p className="text-[13px] text-[#a2412c]">Add your name. Age is optional, between 10 and 100.</p>}
         <button
           type="button"
           disabled={!valid}
@@ -263,7 +263,7 @@ function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: 
             onSave({
               ...profile,
               name: name.trim(),
-              age: ageNum,
+              age: age === "" ? 0 : ageNum,
               foodStyle: style,
               usualFoods: split(usual),
               allergies: split(allergies),

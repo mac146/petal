@@ -2,7 +2,7 @@
 
 import ClientOnly from "@/components/ClientOnly";
 import { Card, Chip, Eyebrow, PageTitle } from "@/components/ui";
-import { profile } from "@/lib/data";
+import { useProfile } from "@/lib/profile";
 import { dayKey, useStored } from "@/lib/store";
 
 type DayLog = {
@@ -22,6 +22,7 @@ const PAIN = ["None", "Mild", "Strong"];
 
 function LogPage() {
   const [logs, setLogs] = useStored<Record<string, DayLog>>("petal.logs", {});
+  const [profile] = useProfile();
   const [cycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
   const today = dayKey();
   const saved = logs[today];

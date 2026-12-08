@@ -77,7 +77,7 @@ function SummaryPage() {
 
       <header>
         <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ink-3">Health summary · {fmtDate(dayKey())}</p>
-        <h1 className="mt-1 font-display text-[30px] leading-tight">{profile.name}, {profile.age}</h1>
+        <h1 className="mt-1 font-display text-[30px] leading-tight">{profile.name}{profile.age ? `, ${profile.age}` : ""}</h1>
         <p className="mt-1 text-[14px] text-ink-2">
           Made from what {profile.name} logged in Petal, a personal food and wellbeing diary. Not a medical record.
         </p>
@@ -89,8 +89,10 @@ function SummaryPage() {
         {profile.concerns.length > 0 && <p>Would like help with: {profile.concerns.join(", ")}</p>}
       </Block>
 
-      <Block title={`Latest report · ${report.lab} · ${fmtDate(report.date)}${report.sample ? " (sample)" : ""}`}>
-        {outside.length === 0 ? (
+      <Block title={report.sample ? "Latest report" : `Latest report · ${report.lab} · ${fmtDate(report.date)}`}>
+        {report.sample ? (
+          <p>No blood report added yet.</p>
+        ) : outside.length === 0 ? (
           <p>All results were within the lab&apos;s range.</p>
         ) : (
           <table className="w-full text-left">
@@ -114,9 +116,9 @@ function SummaryPage() {
             </tbody>
           </table>
         )}
-        <p className="mt-2 text-[13px] text-ink-3">
+        {!report.sample && <p className="mt-2 text-[13px] text-ink-3">
           {report.results.length - outside.length} other results were within range. Values as checked by {profile.name} against the paper report.
-        </p>
+        </p>}
       </Block>
 
       <Block title="How they've felt · last 30 days">

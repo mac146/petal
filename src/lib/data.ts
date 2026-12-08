@@ -8,6 +8,8 @@ export type Profile = {
   name: string;
   age: number;
   sexAtBirth?: "female" | "male" | "intersex";
+  /** How they describe themselves, if they chose to say. Only used to offer cycle tracking. */
+  gender?: "woman" | "man" | "nonbinary" | "unsaid";
   concerns: string[];
   focus: Nutrient[]; // nutrients flagged by reports
   foodStyle: FoodStyle;

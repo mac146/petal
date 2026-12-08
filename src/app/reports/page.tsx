@@ -157,8 +157,17 @@ function ReportsPage() {
         </p>
       )}
 
+      {sample ? (
+        <Card className="mt-7">
+          <p className="font-display text-[20px] leading-snug">No report yet.</p>
+          <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">
+            Add your latest blood test. Petal shows each result against your lab&apos;s range, explains it in plain words, and plans food around it.
+          </p>
+        </Card>
+      ) : (
+        <>
       <div className="mb-3 mt-7 flex items-baseline justify-between gap-3">
-        <Eyebrow>{sample ? "Sample report" : lab}</Eyebrow>
+        <Eyebrow>{lab}</Eyebrow>
         <span className="shrink-0 text-[12.5px] text-ink-3">{when}</span>
       </div>
 
@@ -207,6 +216,9 @@ function ReportsPage() {
         </ul>
       </Card>
 
+        </>
+      )}
+
       {saved.length > 0 && (
         <div className="mt-6">
           <Eyebrow>Saved reports</Eyebrow>
@@ -235,7 +247,7 @@ function ReportsPage() {
       )}
 
       <Link
-        href="/me#summary"
+        href="/summary"
         className="mt-4 flex min-h-14 items-center justify-between rounded-card bg-ink px-5 text-[15.5px] font-medium text-paper"
       >
         Prepare a summary for your doctor <ArrowIcon width={18} height={18} />

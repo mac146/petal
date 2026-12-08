@@ -86,8 +86,8 @@ function validProfile(p: unknown): Profile | undefined {
   const r = (o.routine ?? {}) as Record<string, unknown>;
   return {
     ...sampleProfile,
-    name: str(o.name, 30) || sampleProfile.name,
-    age: Number.isFinite(Number(o.age)) ? Math.max(10, Math.min(100, Number(o.age))) : sampleProfile.age,
+    name: str(o.name, 30) || "there",
+    age: Number(o.age) >= 10 && Number(o.age) <= 100 ? Number(o.age) : 0,
     concerns: list(o.concerns),
     focus: list(o.focus).filter((n) => ["iron", "b12", "vitamin_d", "calcium", "folate", "vitamin_c", "fibre", "protein"].includes(n)) as Profile["focus"],
     foodStyle: (STYLES.includes(String(o.foodStyle)) ? o.foodStyle : sampleProfile.foodStyle) as Profile["foodStyle"],

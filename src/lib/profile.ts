@@ -1,23 +1,46 @@
 "use client";
 
-import { profile as sample, type Profile } from "./data";
+import type { Profile } from "./data";
 import { useStored } from "./store";
 
 export const PROFILE_KEY = "petal.profile";
 
-/** The person's own details, kept on this phone. Starts from the sample until they edit it. */
+/** A new person before setup: nothing about them assumed. */
+export const BLANK: Profile = {
+  name: "",
+  age: 0,
+  concerns: [],
+  focus: [],
+  foodStyle: "veg",
+  allergies: [],
+  dislikes: [],
+  usualFoods: [],
+  routine: { wake: "07:00", breakfast: "08:30", lunch: "13:30", snack: "17:30", dinner: "20:30", sleep: "23:00" },
+  medicines: [],
+  adviceGiven: [],
+  cycleTracking: false,
+};
+
+const merge = (saved: Partial<Profile> | null): Profile =>
+  saved ? { ...BLANK, ...saved, routine: { ...BLANK.routine, ...saved.routine } } : BLANK;
+
+/** The person's own details, kept on this phone. */
 export function useProfile(): [Profile, (p: Profile) => void] {
   const [saved, setSaved] = useStored<Partial<Profile> | null>(PROFILE_KEY, null);
-  const merged: Profile = saved ? { ...sample, ...saved, routine: { ...sample.routine, ...saved.routine } } : sample;
-  return [merged, (p) => setSaved(p)];
+  return [merge(saved), (p) => setSaved(p)];
+}
+
+/** False until the person has finished setup. */
+export function useOnboarded() {
+  const [saved] = useStored<Partial<Profile> | null>(PROFILE_KEY, null);
+  return Boolean(saved?.name);
 }
 
 export function readProfile(): Profile {
   try {
-    const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null") as Partial<Profile> | null;
-    return saved ? { ...sample, ...saved, routine: { ...sample.routine, ...saved.routine } } : sample;
+    return merge(JSON.parse(localStorage.getItem(PROFILE_KEY) ?? "null"));
   } catch {
-    return sample;
+    return BLANK;
   }
 }
 

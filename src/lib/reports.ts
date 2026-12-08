@@ -34,3 +34,21 @@ export function currentReport(saved: SavedReport[]): { lab: string; date: string
     }),
   };
 }
+
+/** Nutrients worth focusing food on, from results outside the lab's range. */
+export function reportFocus(results: { test: string; value: number; low: number | null; high: number | null }[]) {
+  const out = new Set<import("./kb").Nutrient>();
+  for (const r of results) {
+    const s = status(r);
+    const t = r.test.toLowerCase();
+    if (s === "Below range") {
+      if (/haemoglobin|hemoglobin|ferritin|\biron\b/.test(t)) out.add("iron");
+      if (/b12|cobalamin/.test(t)) out.add("b12");
+      if (/vitamin d|25.?oh/.test(t)) out.add("vitamin_d");
+      if (/calcium/.test(t)) out.add("calcium");
+      if (/folate|folic/.test(t)) out.add("folate");
+    }
+    if (s === "Above range" && /ldl|cholesterol/.test(t)) out.add("fibre");
+  }
+  return [...out];
+}

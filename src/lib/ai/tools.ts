@@ -1,5 +1,5 @@
 import "server-only";
-import { profile as sampleProfile, latestReport, reminders, weekPlan, type Profile } from "@/lib/data";
+import { profile as sampleProfile, reminders, weekPlan, type Profile } from "@/lib/data";
 import { ADD_ONS, FOODS, TERMS, searchFoods, type FoodStyle, type Nutrient } from "@/lib/kb";
 
 /**
@@ -47,7 +47,8 @@ export const TOOLS: Record<string, Tool> = {
       "Get the person's latest blood report: each test with value, unit, the lab's own low/high range, whether it is below, in or above range, and the previous value if any.",
     parameters: { type: "object", properties: {} },
     run: (_a, ctx) => {
-      const rep: ReportData = ctx.report ?? latestReport;
+      const rep = ctx.report;
+      if (!rep) return { none: true, note: "No blood report added yet. They can add one in the Reports tab." };
       return {
       lab: rep.lab,
       date: rep.date,

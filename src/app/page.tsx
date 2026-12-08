@@ -10,6 +10,7 @@ import MealsCard from "@/components/MealsCard";
 import { FEEL_KEY, MEALS, MEALS_KEY, currentMeal, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
 import { reminders, weekPlan } from "@/lib/data";
 import { useProfile } from "@/lib/profile";
+import { currentReport, REPORTS_KEY, reportFocus, type SavedReport } from "@/lib/reports";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
 import { NUMBER_WORDS } from "@/lib/reflect";
 
@@ -21,6 +22,7 @@ const EATING: { id: Eating; label: string }[] = [
 
 function TodayPage() {
   const [profile] = useProfile();
+  const [reports] = useStored<SavedReport[]>(REPORTS_KEY, []);
   const [meals, setMeals] = useStored<Record<string, DayMeals>>(MEALS_KEY, {});
   const [feel, setFeel] = useStored<Record<string, Eating>>(FEEL_KEY, {});
   const [oldCheckins] = useStored<Record<string, unknown>>("petal.checkins", {});
@@ -74,7 +76,9 @@ function TodayPage() {
   const current = currentMeal(profile.routine, hm);
   const nextMeal = MEALS.find((m) => !todayMeals[m.id] && MEALS.findIndex((x) => x.id === m.id) > MEALS.findIndex((x) => x.id === current))?.id
     ?? (todayMeals[current] ? null : current);
-  const reflection = reflectDay(todayMeals, profile.focus, profile.foodStyle, nextMeal);
+  const mine = currentReport(reports);
+  const focus = [...new Set([...(mine.sample ? [] : reportFocus(mine.results)), ...profile.focus])];
+  const reflection = reflectDay(todayMeals, focus, profile.foodStyle, nextMeal);
   const cares = MEALS.map((m) => todayMeals[m.id]?.care).filter(Boolean) as NonNullable<Meal["care"]>[];
   const todayFeel = feel[today];
 

@@ -4,13 +4,15 @@ import ClientOnly from "@/components/ClientOnly";
 import { useState } from "react";
 import { Card, Eyebrow, PageTitle, SourceTag } from "@/components/ui";
 import { CheckIcon, PlusIcon } from "@/components/Icons";
-import { profile, weekPlan, type PlanItem } from "@/lib/data";
+import { weekPlan, type PlanItem } from "@/lib/data";
+import { useProfile } from "@/lib/profile";
 import { ADD_ONS } from "@/lib/kb";
 import { useStored, weekKeys } from "@/lib/store";
 
 const MOMENTS: PlanItem["moment"][] = ["Breakfast", "Lunch", "Evening", "Dinner", "Anytime"];
 
 function PlanPage() {
+  const [profile] = useProfile();
   const week = weekKeys()[0];
   const [ticked, setTicked] = useStored<Record<string, boolean>>(`petal.plan.${week}`, {});
   const [open, setOpen] = useState<string | null>(null);
