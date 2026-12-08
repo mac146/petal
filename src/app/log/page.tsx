@@ -4,24 +4,10 @@ import ClientOnly from "@/components/ClientOnly";
 import { Card, Chip, Eyebrow, PageTitle } from "@/components/ui";
 import { useProfile } from "@/lib/profile";
 import { dayKey, useStored } from "@/lib/store";
-
-type DayLog = {
-  energy?: string;
-  feel: string[];
-  sleep?: string;
-  period?: boolean;
-  flow?: string;
-  pain?: string;
-};
-
-const ENERGY = ["Good", "Okay", "Tired"];
-const FEEL = ["Calm", "Happy", "Low", "Anxious", "Irritable", "Dizzy", "Headache", "Cramps"];
-const SLEEP = ["Slept well", "Restless", "Poor"];
-const FLOW = ["Light", "Medium", "Heavy"];
-const PAIN = ["None", "Mild", "Strong"];
+import { ENERGY, FEEL, FLOW, LOGS_KEY, PAIN, SLEEP, type DayLog } from "@/lib/logs";
 
 function LogPage() {
-  const [logs, setLogs] = useStored<Record<string, DayLog>>("petal.logs", {});
+  const [logs, setLogs] = useStored<Record<string, DayLog>>(LOGS_KEY, {});
   const [profile] = useProfile();
   const [cycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
   const today = dayKey();
@@ -68,6 +54,15 @@ function LogPage() {
             </Chip>
           ))}
         </div>
+        {log.notes && log.notes.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {log.notes.map((n) => (
+              <Chip key={n} tone="leaf" selected onClick={() => set({ notes: log.notes!.filter((x) => x !== n) })}>
+                {n} ×
+              </Chip>
+            ))}
+          </div>
+        )}
 
         <div className="mt-6">
           <Eyebrow>Last night</Eyebrow>

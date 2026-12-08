@@ -7,8 +7,9 @@ import WeekFlower, { WeekDots } from "@/components/WeekFlower";
 import { Card, Chip, Eyebrow, SourceTag } from "@/components/ui";
 import { ArrowIcon, BellIcon, ChatIcon } from "@/components/Icons";
 import MealsCard from "@/components/MealsCard";
-import { FEEL_KEY, MEALS, MEALS_KEY, currentMeal, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
-import { planFor, reminders } from "@/lib/data";
+import { FEEL_KEY, MEALS, MEALS_KEY, alreadyHad, coveredToday, currentMeal, eatenToday, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
+import { planFor } from "@/lib/data";
+import { allReminders, fmtTime, MEAL_OFF_KEY, nextReminder, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 import { useProfile } from "@/lib/profile";
 import { currentReport, REPORTS_KEY, reportFocus, type SavedReport } from "@/lib/reports";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
@@ -20,9 +21,14 @@ const EATING: { id: Eating; label: string }[] = [
   { id: "hard", label: "Hard day" },
 ];
 
+const MOMENT: Record<MealId, string> = { breakfast: "Breakfast", lunch: "Lunch", snack: "Evening", dinner: "Dinner" };
+
 function TodayPage() {
   const [profile] = useProfile();
   const [reports] = useStored<SavedReport[]>(REPORTS_KEY, []);
+  const [customReminders] = useStored<Reminder[]>(REMINDERS_KEY, []);
+  const [mealOff] = useStored<string[]>(MEAL_OFF_KEY, []);
+  const [discreet] = useStored<boolean>("petal.discreet", false);
   const [meals, setMeals] = useStored<Record<string, DayMeals>>(MEALS_KEY, {});
   const [feel, setFeel] = useStored<Record<string, Eating>>(FEEL_KEY, {});
   const [oldCheckins] = useStored<Record<string, unknown>>("petal.checkins", {});
@@ -70,15 +76,27 @@ function TodayPage() {
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const hm = `${String(hour).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-  const next = reminders.find((r) => r.time > hm) ?? reminders[0];
-  const moment = hour < 11 ? "Breakfast" : hour < 16 ? "Lunch" : hour < 19 ? "Evening" : "Dinner";
-  const plan = planFor(profile.foodStyle);
-  const nudge = plan.find((p) => p.moment === moment) ?? plan[0];
+  const next = nextReminder(allReminders(profile, customReminders, mealOff, discreet), hm);
   const current = currentMeal(profile.routine, hm);
-  const nextMeal = MEALS.find((m) => !todayMeals[m.id] && MEALS.findIndex((x) => x.id === m.id) > MEALS.findIndex((x) => x.id === current))?.id
-    ?? (todayMeals[current] ? null : current);
+  // The meal it's time for if not logged yet, else the next one not logged; null once the day is done.
+  const currentIdx = MEALS.findIndex((m) => m.id === current);
+  const nextMeal: MealId | null = !todayMeals[current]
+    ? current
+    : (MEALS.find((m, i) => i > currentIdx && !todayMeals[m.id])?.id ?? null);
   const mine = currentReport(reports);
   const focus = [...new Set([...(mine.sample ? [] : reportFocus(mine.results)), ...profile.focus])];
+
+  // One small thing: for the next meal not logged yet, and never something already eaten or covered today.
+  const eaten = eatenToday(todayMeals);
+  const covered = coveredToday(todayMeals);
+  const fromMoment = nextMeal ? MOMENT[nextMeal] : null;
+  const order = ["Breakfast", "Lunch", "Evening", "Dinner"];
+  const nudge = fromMoment
+    ? planFor(profile.foodStyle)
+        .filter((p) => order.indexOf(p.moment) >= order.indexOf(fromMoment))
+        .sort((a, b) => order.indexOf(a.moment) - order.indexOf(b.moment))
+        .find((p) => !alreadyHad(p.text, eaten) && !(p.gives?.length && p.gives.every((n) => covered.has(n))))
+    : undefined;
   const reflection = reflectDay(todayMeals, focus, profile.foodStyle, nextMeal);
   const cares = MEALS.map((m) => todayMeals[m.id]?.care).filter(Boolean) as NonNullable<Meal["care"]>[];
   const todayFeel = feel[today];
@@ -192,11 +210,23 @@ function TodayPage() {
 
       {/* One small thing */}
       <Card>
-        <Eyebrow>One small thing · {nudge.moment.toLowerCase()}</Eyebrow>
-        <p className="mt-2 font-display text-[20px] leading-snug">{nudge.text}</p>
-        <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{nudge.why}</p>
+        {nudge ? (
+          <>
+            <Eyebrow>One small thing · {nudge.moment.toLowerCase()}</Eyebrow>
+            <p className="mt-2 font-display text-[20px] leading-snug">{nudge.text}</p>
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{nudge.why}</p>
+          </>
+        ) : (
+          <>
+            <Eyebrow>One small thing</Eyebrow>
+            <p className="mt-2 font-display text-[20px] leading-snug">Nothing more to add today.</p>
+            <p className="mt-2 text-[14px] leading-relaxed text-ink-2">
+              {fromMoment ? "Today's meals already bring what this week's ideas were for." : "You've logged today's meals. Rest easy."}
+            </p>
+          </>
+        )}
         <div className="mt-3 flex items-center justify-between">
-          <SourceTag>{nudge.source}</SourceTag>
+          {nudge ? <SourceTag>{nudge.source}</SourceTag> : <span />}
           <Link href="/plan" className="flex items-center gap-1 text-[14px] font-medium text-marigold-deep">
             Your week <ArrowIcon width={16} height={16} />
           </Link>
@@ -204,17 +234,19 @@ function TodayPage() {
       </Card>
 
       {/* Next reminder */}
-      <div className="flex items-center gap-3 rounded-card border border-dashed border-line px-4 py-3.5">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-marigold-soft text-marigold-deep">
-          <BellIcon width={19} height={19} />
-        </span>
-        <div className="min-w-0">
-          <p className="text-[14.5px] font-medium">
-            {fmtTime(next.time)} · {next.title}
-          </p>
-          <p className="truncate text-[13.5px] text-ink-2">{next.body}</p>
-        </div>
-      </div>
+      {next && (
+        <Link href="/me#reminders" className="flex items-center gap-3 rounded-card border border-dashed border-line px-4 py-3.5">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-marigold-soft text-marigold-deep">
+            <BellIcon width={19} height={19} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-[14.5px] font-medium">
+              {fmtTime(next.time)} · {next.title}
+            </p>
+            <p className="truncate text-[13.5px] text-ink-2">{next.body}</p>
+          </div>
+        </Link>
+      )}
 
       {/* Ask Petal */}
       <Link
@@ -226,13 +258,6 @@ function TodayPage() {
       </Link>
     </div>
   );
-}
-
-function fmtTime(t: string) {
-  const [h, m] = t.split(":").map(Number);
-  const d = new Date();
-  d.setHours(h, m);
-  return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
 }
 
 export default function Page() {

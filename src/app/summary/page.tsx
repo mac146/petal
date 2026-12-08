@@ -8,8 +8,8 @@ import { useProfile } from "@/lib/profile";
 import { currentReport, REPORTS_KEY, status, type SavedReport } from "@/lib/reports";
 import { MEALS, MEALS_KEY, FEEL_KEY, type DayMeals, type Eating } from "@/lib/meals";
 import { dayKey, useStored } from "@/lib/store";
+import type { DayLog } from "@/lib/logs";
 
-type DayLog = { energy?: string; feel: string[]; sleep?: string; period?: boolean; flow?: string; pain?: string };
 
 const STYLE: Record<string, string> = { veg: "Vegetarian", egg: "Vegetarian + egg", nonveg: "Non-vegetarian", jain: "Jain", vegan: "Vegan" };
 
@@ -51,7 +51,7 @@ function SummaryPage() {
   const counts = new Map<string, number>();
   for (const k of logged) {
     const l = logs[k];
-    for (const f of l.feel) counts.set(f, (counts.get(f) ?? 0) + 1);
+    for (const f of [...l.feel, ...(l.notes ?? [])]) counts.set(f, (counts.get(f) ?? 0) + 1);
     if (l.energy === "Tired") counts.set("Tired", (counts.get("Tired") ?? 0) + 1);
     if (l.sleep && l.sleep !== "Slept well") counts.set(`Sleep: ${l.sleep.toLowerCase()}`, (counts.get(`Sleep: ${l.sleep.toLowerCase()}`) ?? 0) + 1);
     if (l.pain === "Strong") counts.set("Strong period pain", (counts.get("Strong period pain") ?? 0) + 1);

@@ -72,6 +72,57 @@ const shift = (t: string, mins: number) => {
   return `${String(Math.floor(v / 60)).padStart(2, "0")}:${String(v % 60).padStart(2, "0")}`;
 };
 
+/** Foods named in suggestions, with the other names people use for them. */
+const SAME_FOOD: string[][] = [
+  ["milk", "doodh", "glass of milk"],
+  ["curd", "dahi", "yogurt", "yoghurt", "raita"],
+  ["buttermilk", "chaas", "chhaas", "lassi"],
+  ["egg", "eggs", "anda", "ande", "omelette", "omelet", "bhurji"],
+  ["paneer"],
+  ["soy milk"],
+  ["tofu"],
+  ["peas", "matar", "mutter"],
+  ["dal", "daal", "sambar", "rajma", "chole"],
+  ["lemon", "nimbu"],
+  ["chana", "roasted chana"],
+  ["dates", "khajoor"],
+  ["ragi", "nachni"],
+  ["bajra"],
+  ["til", "sesame"],
+  ["peanut", "peanuts", "moongfali"],
+  ["fruit", "guava", "amrood", "orange", "santra", "apple", "banana", "kela", "papaya"],
+  ["soup"],
+  ["palak", "spinach"],
+  ["methi"],
+  ["daylight", "sunlight", "dhoop", "walk outside", "went outside"],
+];
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const word = (w: string) => new RegExp(`\\b${escapeRe(w)}\\b`, "i");
+
+/** True if a suggestion names a food the person already had today (in any of its names). */
+export function alreadyHad(suggestion: string, eatenText: string) {
+  return SAME_FOOD.some((names) => names.some((n) => word(n).test(suggestion)) && names.some((n) => word(n).test(eatenText)));
+}
+
+/** Everything the person wrote or Petal read for today's meals, as one text. */
+export function eatenToday(day: DayMeals) {
+  return MEALS.map((m) => day[m.id])
+    .filter((m): m is Meal => Boolean(m) && !m!.skipped)
+    .map((m) => `${m.items.map((i) => i.name).join(", ")} ${m.note}`)
+    .join(" | ");
+}
+
+/** Nutrients today's meals already brought, from the food groups Petal recognised. */
+export function coveredToday(day: DayMeals): Set<Nutrient> {
+  const out = new Set<Nutrient>();
+  for (const m of MEALS) {
+    for (const it of day[m.id]?.skipped ? [] : (day[m.id]?.items ?? [])) {
+      for (const g of it.groups) for (const n of CHECKIN_GROUPS.find((c) => c.id === g)?.gives ?? []) out.add(n);
+    }
+  }
+  return out;
+}
+
 /** Something to add to a quick or fast-food meal. Never "eat less of". */
 const ADD_TO: { re: RegExp; idea: string; styles?: FoodStyle[] }[] = [
   { re: /maggi|noodle|chowmein|hakka/i, idea: "an egg or a handful of peas cooked into the noodles", styles: EGG },
@@ -119,13 +170,15 @@ export function reflectDay(day: DayMeals, focus: Nutrient[], style: FoodStyle, n
 
   // An idea for the next meal: first an add-on to a quick meal they had, else a focus nutrient still missing.
   const when = nextMeal ? `At ${MEAL_WORD[nextMeal]}` : "Tomorrow";
-  const allText = eaten.map((m) => day[m.id]!.items.map((i) => i.name).join(" ") + " " + day[m.id]!.note).join(" ");
-  const addOn = ADD_TO.find((a) => a.re.test(allText) && (!a.styles || a.styles.includes(style)) && fitsStyle(a.idea, style));
+  const allText = eatenToday(day);
+  const addOn = ADD_TO.find(
+    (a) => a.re.test(allText) && (!a.styles || a.styles.includes(style)) && fitsStyle(a.idea, style) && !alreadyHad(a.idea, allText),
+  );
   const missing = focus.find((n) => !covered.has(n));
   const idea = addOn
     ? `Next time, try ${addOn.idea}.`
-    : missing && nextIdea(missing, style)
-      ? `${when}, ${nextIdea(missing, style)}.`
+    : missing && nextIdea(missing, style, allText)
+      ? `${when}, ${nextIdea(missing, style, allText)}.`
       : undefined;
   return { line, idea };
 }
@@ -139,7 +192,7 @@ const NEXT_IDEAS: Partial<Record<Nutrient, string[]>> = {
   fibre: ["a bajra or ragi roti adds fibre"],
   folate: ["some palak or methi brings folate"],
 };
-const nextIdea = (n: Nutrient, style: FoodStyle) => NEXT_IDEAS[n]?.find((i) => fitsStyle(i, style));
+const nextIdea = (n: Nutrient, style: FoodStyle, eaten = "") => NEXT_IDEAS[n]?.find((i) => fitsStyle(i, style) && !alreadyHad(i, eaten));
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const joinAnd = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);

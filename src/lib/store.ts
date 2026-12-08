@@ -78,3 +78,15 @@ export function weekKeys(d = new Date()) {
     return dayKey(x);
   });
 }
+
+/** Write outside a component (e.g. after a chat action) and update every page showing it. */
+export function writeStored<T>(key: string, update: (current: T | null) => T) {
+  let current: T | null = null;
+  try {
+    current = JSON.parse(window.localStorage.getItem(key) ?? "null") as T | null;
+  } catch {
+    current = null;
+  }
+  window.localStorage.setItem(key, JSON.stringify(update(current)));
+  listeners.forEach((l) => l());
+}

@@ -11,6 +11,7 @@ import type { Profile } from "@/lib/data";
 import type { FoodStyle } from "@/lib/kb";
 import { deleteEverything, useProfile } from "@/lib/profile";
 import { useStored } from "@/lib/store";
+import { fmtTime, MEAL_OFF_KEY, mealReminders, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 
 const STYLE_LABEL: Record<FoodStyle, string> = {
   veg: "Vegetarian",
@@ -58,21 +59,10 @@ function MePage() {
   const router = useRouter();
   const [profile, setProfile] = useProfile();
   const [cycleOn, setCycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
-  const [push, setPush] = useStored<boolean>("petal.push", false);
   const [discreet, setDiscreet] = useStored<boolean>("petal.discreet", false);
   const [editing, setEditing] = useState<"details" | "times" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-
-  async function enablePush(v: boolean) {
-    if (v && "Notification" in window) {
-      const p = await Notification.requestPermission();
-      setPush(p === "granted");
-      if (p === "denied") setNotice("Notifications are blocked. Allow them for this site in Chrome's site settings.");
-      return;
-    }
-    setPush(v);
-  }
 
   function save(p: Profile) {
     setProfile(p);
@@ -119,11 +109,10 @@ function MePage() {
         </div>
       </Card>
 
+      <RemindersCard profile={profile} discreet={discreet} />
+
       <Card className="!py-2">
         <div className="divide-y divide-line">
-          <Row label="Reminders on this phone">
-            <Toggle on={push} onChange={enablePush} label="Reminders" />
-          </Row>
           <Row label="Discreet reminder wording">
             <Toggle on={discreet} onChange={setDiscreet} label="Discreet wording" />
           </Row>
@@ -196,6 +185,93 @@ function MePage() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+function RemindersCard({ profile, discreet }: { profile: Profile; discreet: boolean }) {
+  const [custom, setCustom] = useStored<Reminder[]>(REMINDERS_KEY, []);
+  const [off, setOff] = useStored<string[]>(MEAL_OFF_KEY, []);
+  const [adding, setAdding] = useState(false);
+  const [time, setTime] = useState("16:00");
+  const [what, setWhat] = useState("");
+  const meals = mealReminders(profile, discreet);
+
+  return (
+    <Card className="!py-2">
+      <div id="reminders" className="flex scroll-mt-6 items-center justify-between pt-3">
+        <Eyebrow>Reminders</Eyebrow>
+        <button type="button" onClick={() => setAdding(true)} className="min-h-11 px-1 text-[14px] font-medium text-marigold-deep">
+          Add
+        </button>
+      </div>
+      <p className="text-[13px] leading-relaxed text-ink-3">
+        Shown on Today when each one is next. Phone notifications aren&apos;t switched on yet.
+      </p>
+      <div className="divide-y divide-line">
+        {meals.map((r) => (
+          <Row key={r.id} label={`${fmtTime(r.time)} · ${r.title}`}>
+            <Toggle
+              on={!off.includes(r.id)}
+              onChange={(v) => setOff(v ? off.filter((x) => x !== r.id) : [...off, r.id])}
+              label={`${r.title} reminder`}
+            />
+          </Row>
+        ))}
+        {[...custom].sort((a, b) => a.time.localeCompare(b.time)).map((r) => (
+          <div key={r.id} className="flex min-h-14 items-center justify-between gap-4 py-3">
+            <span className="min-w-0">
+              <span className="block text-[15px]">
+                {fmtTime(r.time)} · {r.title}
+              </span>
+              {r.body && <span className="block truncate text-[13px] text-ink-3">{r.body}</span>}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCustom(custom.filter((x) => x.id !== r.id))}
+              aria-label={`Remove ${r.title} reminder`}
+              className="min-h-11 shrink-0 px-1 text-[13.5px] text-[#a2412c]"
+            >
+              Remove
+            </button>
+          </div>
+        ))}
+      </div>
+      {adding && (
+        <Sheet label="Add a reminder" onClose={() => setAdding(false)}>
+          <h2 className="font-display text-[24px] leading-tight">Add a reminder</h2>
+          <div className="mt-5 space-y-4">
+            <TextField id="rem-what" label="What for?" hint="e.g. Drink water, take a walk" value={what} onChange={(v) => setWhat(v.slice(0, 40))} />
+            <div>
+              <label htmlFor="rem-time" className="block text-[14px] font-medium">
+                Time, every day
+              </label>
+              <input
+                id="rem-time"
+                type="time"
+                value={time}
+                onChange={(e) => e.target.value && setTime(e.target.value)}
+                className="mt-1.5 min-h-12 w-full rounded-2xl border border-line bg-card px-3 text-[16px] outline-none focus:border-marigold"
+              />
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={!what.trim()}
+            onClick={() => {
+              setCustom([...custom, { id: `custom-${Date.now()}`, time, title: what.trim(), body: "", kind: "custom" }]);
+              setWhat("");
+              setAdding(false);
+            }}
+            className="mt-6 min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper disabled:bg-line disabled:text-ink-3"
+          >
+            Save reminder
+          </button>
+          <button type="button" onClick={() => setAdding(false)} className="mt-2 min-h-12 w-full text-[15px] text-ink-2">
+            Cancel
+          </button>
+        </Sheet>
+      )}
+    </Card>
   );
 }
 

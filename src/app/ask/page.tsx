@@ -1,6 +1,9 @@
 "use client";
 
 import { readProfile } from "@/lib/profile";
+import { addToTodaysLog } from "@/lib/logs";
+import { REMINDERS_KEY, type Reminder } from "@/lib/reminders";
+import { writeStored } from "@/lib/store";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ArrowIcon, BackIcon, CheckIcon } from "@/components/Icons";
@@ -51,6 +54,21 @@ function Rich({ text }: { text: string }) {
   );
 }
 
+/** Keep what Petal did in the chat on this phone: reminders and log entries. */
+function saveActions(actions: { tool: string; data?: Record<string, string> }[]) {
+  for (const a of actions) {
+    if (a.tool === "create_reminder" && a.data?.time) {
+      const { time, title = "Reminder", body = "" } = a.data;
+      writeStored<Reminder[]>(REMINDERS_KEY, (list) => {
+        const all = list ?? [];
+        if (all.some((r) => r.time === time && r.title.toLowerCase() === title.toLowerCase())) return all;
+        return [...all, { id: `custom-${Date.now()}-${all.length}`, time, title, body, kind: "custom" }];
+      });
+    }
+    if (a.tool === "log_symptom" && a.data?.symptom) addToTodaysLog(a.data.symptom);
+  }
+}
+
 /** The newest report the person checked and saved on this phone, if any. */
 function latestSaved(): SavedReport | undefined {
   try {
@@ -85,6 +103,7 @@ export default function AskPage() {
         body: JSON.stringify({ messages: next.map(({ role, text }) => ({ role, text })), report: latestSaved(), profile: readProfile() }),
       });
       const data = await res.json();
+      saveActions(data.actions ?? []);
       setMessages([...next, { role: "petal", text: data.reply, actions: data.actions, safety: data.safety }]);
       if (data.error) setInput(t);
     } catch {

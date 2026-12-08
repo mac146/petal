@@ -59,7 +59,7 @@ export default function GuidePage() {
             <B>Install app</B>. It then opens like any other app.
           </Step>
           <Step n={2}>
-            <B>Turn on reminders</B> in the <B>Me</B> tab, and allow notifications when your phone asks.
+            <B>Check your reminders</B> in the <B>Me</B> tab. Switch off any meal reminder you don&apos;t want, or add your own, like “drink water at 4”.
           </Step>
           <Step n={3}>
             <B>Add your latest blood report</B> in the <B>Reports</B> tab, so Petal plans around your own results.

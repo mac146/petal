@@ -72,18 +72,20 @@ export type PlanItem = {
   source: string;
   /** Only for these food styles. Items are also checked against what each style leaves out. */
   styles?: FoodStyle[];
+  /** What it mainly brings. Skipped on days these are already covered. */
+  gives?: Nutrient[];
 };
 
 export const weekPlan: PlanItem[] = [
-  { id: "p1", moment: "Breakfast", text: "An egg, any way you like", why: "Eggs are one of the easiest sources of B12.", source: "IFCT 2017" },
-  { id: "p1b", moment: "Breakfast", text: "A glass of milk or a bowl of curd with breakfast", why: "Milk and curd bring calcium and some B12.", source: "IFCT 2017", styles: ["veg", "jain"] },
-  { id: "p1c", moment: "Breakfast", text: "Fortified soy milk with breakfast", why: "Many soy milks have B12 and calcium added. Check the label.", source: "ICMR-NIN 2024", styles: ["vegan"] },
-  { id: "p2", moment: "Lunch", text: "Add a bowl of curd to roti-sabzi or dal-chawal", why: "Curd brings calcium and some B12 to a meal you already have.", source: "IFCT 2017" },
-  { id: "p2b", moment: "Lunch", text: "Til or peanut chutney with roti-sabzi", why: "Til (sesame) adds calcium and iron to a meal you already have.", source: "IFCT 2017", styles: ["vegan"] },
+  { id: "p1", moment: "Breakfast", text: "An egg, any way you like", why: "Eggs are one of the easiest sources of B12.", source: "IFCT 2017", gives: ["b12", "protein"] },
+  { id: "p1b", moment: "Breakfast", text: "A glass of milk or a bowl of curd with breakfast", why: "Milk and curd bring calcium and some B12.", source: "IFCT 2017", styles: ["veg", "jain"], gives: ["b12", "calcium"] },
+  { id: "p1c", moment: "Breakfast", text: "Fortified soy milk with breakfast", why: "Many soy milks have B12 and calcium added. Check the label.", source: "ICMR-NIN 2024", styles: ["vegan"], gives: ["b12", "calcium"] },
+  { id: "p2", moment: "Lunch", text: "Add a bowl of curd to roti-sabzi or dal-chawal", why: "Curd brings calcium and some B12 to a meal you already have.", source: "IFCT 2017", gives: ["calcium", "b12"] },
+  { id: "p2b", moment: "Lunch", text: "Til or peanut chutney with roti-sabzi", why: "Til (sesame) adds calcium and iron to a meal you already have.", source: "IFCT 2017", styles: ["vegan"], gives: ["calcium", "iron"] },
   { id: "p3", moment: "Lunch", text: "A squeeze of lemon on your dal", why: "Vitamin C helps your body take in the iron from dal.", source: "ICMR-NIN 2024" },
-  { id: "p4", moment: "Evening", text: "15–20 minutes outside in daylight", why: "Your skin makes vitamin D in sunlight.", source: "ICMR-NIN 2024" },
-  { id: "p5", moment: "Evening", text: "Roasted chana or a few dates with your evening tea", why: "An easy snack that adds iron and keeps you going till dinner.", source: "IFCT 2017" },
-  { id: "p6", moment: "Dinner", text: "A ragi or bajra roti once or twice this week", why: "Millets add iron, calcium and fibre. Fibre is kind to cholesterol.", source: "IFCT 2017" },
+  { id: "p4", moment: "Evening", text: "15–20 minutes outside in daylight", why: "Your skin makes vitamin D in sunlight.", source: "ICMR-NIN 2024", gives: ["vitamin_d"] },
+  { id: "p5", moment: "Evening", text: "Roasted chana or a few dates with your evening tea", why: "An easy snack that adds iron and keeps you going till dinner.", source: "IFCT 2017", gives: ["iron"] },
+  { id: "p6", moment: "Dinner", text: "A ragi or bajra roti once or twice this week", why: "Millets add iron, calcium and fibre. Fibre is kind to cholesterol.", source: "IFCT 2017", gives: ["iron", "calcium", "fibre"] },
 ];
 
 /** The plan items that fit someone's food style. */

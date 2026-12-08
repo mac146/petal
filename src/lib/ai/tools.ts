@@ -1,5 +1,5 @@
 import "server-only";
-import { profile as sampleProfile, reminders, type Profile } from "@/lib/data";
+import { profile as sampleProfile, type Profile } from "@/lib/data";
 import { ADD_ONS, FOODS, TERMS, searchFoods, type FoodStyle, type Nutrient } from "@/lib/kb";
 import { planFor } from "@/lib/data";
 import { fitsStyle } from "@/lib/diet";
@@ -10,7 +10,8 @@ import { fitsStyle } from "@/lib/diet";
  * signed-in person's data (sample data in this prototype).
  */
 
-export type Action = { tool: string; summary: string };
+/** Something a tool did. `data` is saved on the person's phone by the Ask page. */
+export type Action = { tool: string; summary: string; data?: Record<string, string> };
 export type ReportData = {
   lab: string;
   date: string;
@@ -28,8 +29,6 @@ export type Tool = {
 
 const NUTRIENTS: Nutrient[] = ["iron", "b12", "vitamin_d", "calcium", "folate", "vitamin_c", "fibre", "protein"];
 
-// In-memory store for things agents create (Supabase later).
-const created = { reminders: [] as { time: string; title: string; body: string }[], symptoms: [] as string[] };
 
 export const TOOLS: Record<string, Tool> = {
   get_profile: {
@@ -128,10 +127,11 @@ export const TOOLS: Record<string, Tool> = {
       required: ["time", "title", "body"],
     },
     run: (a, ctx) => {
-      const r = { time: String(a.time), title: String(a.title), body: String(a.body) };
-      created.reminders.push(r);
-      ctx.actions.push({ tool: "create_reminder", summary: `Reminder at ${r.time}: ${r.title}` });
-      return { ok: true, reminder: r, allReminders: [...reminders, ...created.reminders] };
+      const time = String(a.time ?? "").trim();
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { ok: false, error: "time must be 24h HH:MM, e.g. 16:00" };
+      const r = { time, title: String(a.title ?? "").slice(0, 40) || "Reminder", body: String(a.body ?? "").slice(0, 120) };
+      ctx.actions.push({ tool: "create_reminder", summary: `Daily reminder at ${time}: ${r.title}`, data: r });
+      return { ok: true, reminder: r, note: "Saved on their phone. It shows on Today and in Me, every day at this time." };
     },
   },
 
@@ -144,10 +144,10 @@ export const TOOLS: Record<string, Tool> = {
       required: ["symptom"],
     },
     run: (a, ctx) => {
-      const s = String(a.symptom);
-      created.symptoms.push(s);
-      ctx.actions.push({ tool: "log_symptom", summary: `Logged: ${s}` });
-      return { ok: true };
+      const s = String(a.symptom ?? "").trim().slice(0, 40);
+      if (!s) return { ok: false };
+      ctx.actions.push({ tool: "log_symptom", summary: `Added to today's log: ${s}`, data: { symptom: s } });
+      return { ok: true, note: "Added to today's log on their phone." };
     },
   },
 };
