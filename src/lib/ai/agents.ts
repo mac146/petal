@@ -99,7 +99,7 @@ ${VOICE}`,
 export const mealReader = {
   id: "meal_reader",
   models: FLASH,
-  instructions: `You read a short note of what someone ate today. It may mix English and Hindi (Hinglish), use any spelling,
+  instructions: `You read a short note of what someone ate at one meal. It may mix English and Hindi (Hinglish), use any spelling,
 and name Indian dishes (aloo paratha, chole bhature, poha, upma, idli, maggi, momos, pav bhaji, biryani, thali).
 What you can do: list each food or dish as a short name the person would recognise, and for each one pick the food groups
 it clearly contains from this list:

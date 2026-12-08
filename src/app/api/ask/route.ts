@@ -6,6 +6,8 @@ import { checkInput, checkOutput, SAFE_DEFAULT } from "@/lib/ai/safety";
 
 type Msg = { role: "user" | "petal"; text: string };
 
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   const { messages, report } = (await req.json()) as { messages: Msg[]; report?: ReportData };
   const last = messages.at(-1);

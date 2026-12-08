@@ -26,6 +26,8 @@ const SCHEMA = {
 
 type Read = { foods: { name: string; groups: string[] }[] };
 
+export const maxDuration = 60;
+
 /** Reads "what I ate" in the person's own words. Falls back to word matching if Gemini is unavailable. */
 export async function POST(req: Request) {
   const { text } = (await req.json()) as { text?: string };

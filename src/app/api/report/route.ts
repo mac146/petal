@@ -1,7 +1,9 @@
 import { reportReader } from "@/lib/ai/agents";
 import { generateJson, isOverloaded, isRateLimit } from "@/lib/ai/gemini";
 
-const MAX_BYTES = 15 * 1024 * 1024; // Gemini accepts up to ~20 MB inline per request
+const MAX_BYTES = 4.4 * 1024 * 1024; // Vercel functions accept about 4.5 MB per request; the page shrinks photos to fit
+
+export const maxDuration = 120;
 const TYPES = ["application/pdf", "image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 
 const num = { type: ["number", "null"] };
@@ -46,7 +48,7 @@ export async function POST(req: Request) {
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) return Response.json({ error: "No file was attached." }, { status: 400 });
-  if (file.size > MAX_BYTES) return Response.json({ error: "That file is over 15 MB. Try a smaller PDF or photo." }, { status: 413 });
+  if (file.size > MAX_BYTES) return Response.json({ error: "That file is over 4 MB. Try a photo of each page instead." }, { status: 413 });
   const mimeType = file.type || "application/pdf";
   if (!TYPES.includes(mimeType)) {
     return Response.json({ error: "Petal can read PDFs and photos (JPG, PNG, WebP)." }, { status: 415 });

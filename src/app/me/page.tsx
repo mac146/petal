@@ -1,6 +1,7 @@
 "use client";
 
 import ClientOnly from "@/components/ClientOnly";
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, Eyebrow, PageTitle, Toggle } from "@/components/ui";
 import { ArrowIcon, LockIcon } from "@/components/Icons";
@@ -88,6 +89,13 @@ function MePage() {
           </div>
         </div>
       </Card>
+
+      <Link
+        href="/guide"
+        className="flex min-h-14 items-center justify-between rounded-card border border-line bg-card px-5 text-[15.5px] font-medium"
+      >
+        How to use Petal <ArrowIcon width={18} height={18} />
+      </Link>
 
       <a
         id="summary"

@@ -6,11 +6,11 @@ import { useState } from "react";
 import WeekFlower, { WeekDots } from "@/components/WeekFlower";
 import { Card, Chip, Eyebrow, SourceTag } from "@/components/ui";
 import { ArrowIcon, BellIcon, ChatIcon } from "@/components/Icons";
-import { CHECKIN_GROUPS } from "@/lib/kb";
-import { matchGroups } from "@/lib/meal-words";
+import MealsCard from "@/components/MealsCard";
+import { FEEL_KEY, MEALS, MEALS_KEY, currentMeal, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
 import { profile, reminders, weekPlan } from "@/lib/data";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
-import { NUMBER_WORDS, reflect, type CheckIn, type Eating } from "@/lib/reflect";
+import { NUMBER_WORDS } from "@/lib/reflect";
 
 const EATING: { id: Eating; label: string }[] = [
   { id: "enough", label: "Enough" },
@@ -19,77 +19,31 @@ const EATING: { id: Eating; label: string }[] = [
 ];
 
 function TodayPage() {
-  const [checkins, setCheckins] = useStored<Record<string, CheckIn>>("petal.checkins", {});
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState<CheckIn>({ groups: [] });
+  const [meals, setMeals] = useStored<Record<string, DayMeals>>(MEALS_KEY, {});
+  const [feel, setFeel] = useStored<Record<string, Eating>>(FEEL_KEY, {});
+  const [oldCheckins] = useStored<Record<string, unknown>>("petal.checkins", {});
   const [justBloomed, setJustBloomed] = useState<number | null>(null);
-  const [dismissed, setDismissed] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
+  const [guideSeen, setGuideSeen] = useStored<boolean>("petal.guideSeen", false);
 
   const now = new Date();
   const today = dayKey(now);
   const todayIdx = weekIndex(now);
   const week = weekKeys(now);
-  const done = week.map((k) => Boolean(checkins[k]));
+  const logged = (k: string) => Object.keys(meals[k] ?? {}).length > 0 || Boolean(oldCheckins[k]);
+  const done = week.map(logged);
   const openCount = done.filter(Boolean).length;
-  const todays = checkins[today];
-  const showForm = !todays || editing;
+  const todayMeals = meals[today] ?? {};
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  const hardDays = week.filter((k) => feel[k] === "less" || feel[k] === "hard").length;
 
-  const hardDays = week.filter((k) => checkins[k]?.eating === "less" || checkins[k]?.eating === "hard").length;
-
-  const groups = CHECKIN_GROUPS.filter((g) => g.styles.includes(profile.foodStyle));
-  const visible = new Set(groups.map((g) => g.id));
-
-  // Groups picked up from the person's own words, as they type.
-  const fromWords = matchGroups(draft.note ?? "").filter((id) => visible.has(id) && !dismissed.includes(id));
-  const selected = [...new Set([...draft.groups, ...fromWords])];
-
-  function toggle(id: string) {
-    if (selected.includes(id)) {
-      setDraft((d) => ({ ...d, groups: d.groups.filter((g) => g !== id) }));
-      setDismissed((x) => [...x, id]);
-    } else {
-      setDraft((d) => ({ ...d, groups: [...d.groups, id] }));
-      setDismissed((x) => x.filter((g) => g !== id));
-    }
-  }
-
-  async function save() {
-    const wasOpen = Boolean(todays);
-    let entry: CheckIn = { ...draft, groups: selected };
-    const note = draft.note?.trim();
-    if (note && note !== todays?.note) {
-      setSaving(true);
-      try {
-        const res = await fetch("/api/meal", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text: note }),
-          signal: AbortSignal.timeout(20_000),
-        });
-        const read = (await res.json()) as { foods: { name: string }[]; groups: string[]; safety: CheckIn["care"] | null };
-        const found = read.groups.filter((id) => visible.has(id) && !dismissed.includes(id));
-        entry = {
-          ...entry,
-          groups: [...new Set([...entry.groups, ...found])],
-          foods: read.foods.map((f) => f.name),
-          care: read.safety ?? undefined,
-        };
-      } catch {
-        // Offline or Gemini busy: keep what the word match found.
-      } finally {
-        setSaving(false);
-      }
-    }
-    setCheckins({ ...checkins, [today]: entry });
-    setEditing(false);
-    if (!wasOpen) setJustBloomed(todayIdx);
-  }
-
-  function edit() {
-    setDraft(todays ? { ...todays, groups: todays.groups } : { groups: [] });
-    setDismissed([]);
-    setEditing(true);
+  function saveMeal(id: MealId, meal: Meal | null) {
+    const wasOpen = logged(today);
+    const next: DayMeals = { ...todayMeals };
+    if (meal) next[id] = meal;
+    else delete next[id];
+    setMeals({ ...meals, [today]: next });
+    if (!wasOpen && meal) setJustBloomed(todayIdx);
   }
 
   const hour = now.getHours();
@@ -98,7 +52,12 @@ function TodayPage() {
   const next = reminders.find((r) => r.time > hm) ?? reminders[0];
   const moment = hour < 11 ? "Breakfast" : hour < 16 ? "Lunch" : hour < 19 ? "Evening" : "Dinner";
   const nudge = weekPlan.find((p) => p.moment === moment) ?? weekPlan[0];
-  const reflection = todays ? reflect(todays, profile.focus) : null;
+  const current = currentMeal(profile.routine, hm);
+  const nextMeal = MEALS.find((m) => !todayMeals[m.id] && MEALS.findIndex((x) => x.id === m.id) > MEALS.findIndex((x) => x.id === current))?.id
+    ?? (todayMeals[current] ? null : current);
+  const reflection = reflectDay(todayMeals, profile.focus, profile.foodStyle, nextMeal);
+  const cares = MEALS.map((m) => todayMeals[m.id]?.care).filter(Boolean) as NonNullable<Meal["care"]>[];
+  const todayFeel = feel[today];
 
 
   return (
@@ -121,6 +80,28 @@ function TodayPage() {
         </Link>
       </header>
 
+      {/* First-run guide */}
+      {!guideSeen && (
+        <Card className="!border-transparent !bg-marigold-soft">
+          <p className="font-display text-[19px] leading-snug">New to Petal?</p>
+          <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">
+            A two-minute guide to what each tab does and what to do each day.
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            <Link
+              href="/guide"
+              onClick={() => setGuideSeen(true)}
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-[14.5px] font-medium text-paper"
+            >
+              Show me how <ArrowIcon width={16} height={16} />
+            </Link>
+            <button type="button" onClick={() => setGuideSeen(true)} className="min-h-11 px-3 text-[14.5px] text-ink-2">
+              Not now
+            </button>
+          </div>
+        </Card>
+      )}
+
       {/* Week flower */}
       <Card className="flex items-center gap-4 !p-4">
         <WeekFlower done={done} today={todayIdx} justBloomed={justBloomed} size={112} />
@@ -131,7 +112,7 @@ function TodayPage() {
               : `${NUMBER_WORDS[openCount]} petal${openCount === 1 ? "" : "s"} open this week.`}
           </p>
           <p className="mt-1 text-[13.5px] leading-snug text-ink-2">
-            {todays ? "Today's petal is open." : "Check in today to open a petal."} Nothing ever wilts.
+            {logged(today) ? "Today's petal is open." : "Log any meal to open today's petal."} Nothing ever wilts.
           </p>
           <div className="mt-3">
             <WeekDots done={done} today={todayIdx} />
@@ -139,92 +120,48 @@ function TodayPage() {
         </div>
       </Card>
 
-      {/* Check-in */}
-      {showForm ? (
-        <Card>
-          <Eyebrow>Today&apos;s check-in</Eyebrow>
-          <h2 className="mt-1 font-display text-[22px] leading-tight">What did you have today?</h2>
-          <p className="mt-1 text-[14px] text-ink-2">Tap anything that fits. Any amount counts.</p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {groups.map((g) => (
-              <Chip key={g.id} selected={selected.includes(g.id)} onClick={() => toggle(g.id)}>
-                {g.label}
-              </Chip>
-            ))}
-          </div>
+      {/* Meals */}
+      <MealsCard
+        day={todayMeals}
+        yesterday={meals[dayKey(yesterday)] ?? {}}
+        history={meals}
+        style={profile.foodStyle}
+        routine={profile.routine}
+        current={current}
+        onSave={saveMeal}
+      />
 
-          <label htmlFor="ate" className="mt-6 block text-[15px] font-medium">
-            Or tell Petal in your own words
-          </label>
-          <textarea
-            id="ate"
-            rows={2}
-            maxLength={500}
-            value={draft.note ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
-            placeholder="Aloo paratha with dahi, maggi at night…"
-            className="mt-2 w-full resize-none rounded-2xl border border-line bg-paper px-4 py-3 text-[16px] leading-relaxed outline-none placeholder:text-ink-3 focus:border-marigold"
-          />
-          {fromWords.length > 0 && (
-            <p className="mt-1.5 text-[13px] text-ink-3">Petal picked up a few things from your words above.</p>
-          )}
+      {cares.map((c, i) => (
+        <p
+          key={i}
+          className={`rounded-2xl p-4 text-[14px] leading-relaxed ${c.level === "urgent" ? "border-2 border-petal bg-petal-soft text-ink" : "border border-line bg-card text-ink-2"}`}
+        >
+          {c.message}
+        </p>
+      ))}
 
-          <p className="mt-6 text-[15px] font-medium">How was eating today?</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+      {/* What today looks like so far */}
+      {reflection && (
+        <Card className="animate-rise bg-leaf-soft/50">
+          <Eyebrow>{nextMeal ? "So far today" : "Your day"}</Eyebrow>
+          <p className="mt-2 font-display text-[20px] leading-snug">{reflection.line}</p>
+          {reflection.idea && <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">{reflection.idea}</p>}
+
+          <p className="mt-5 text-[14px] font-medium">How was eating today?</p>
+          <div className="mt-2 flex flex-wrap gap-2">
             {EATING.map((e) => (
-              <Chip key={e.id} tone="leaf" selected={draft.eating === e.id} onClick={() => setDraft((d) => ({ ...d, eating: e.id }))}>
+              <Chip key={e.id} tone="leaf" selected={todayFeel === e.id} onClick={() => setFeel({ ...feel, [today]: e.id })}>
                 {e.label}
               </Chip>
             ))}
           </div>
-
-          <button
-            type="button"
-            onClick={save}
-            disabled={saving || (selected.length === 0 && !draft.eating && !draft.note?.trim())}
-            className="mt-6 min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper transition active:scale-[0.99] disabled:bg-line disabled:text-ink-3"
-          >
-            {saving ? "Reading what you had…" : todays ? "Update check-in" : "Open today's petal"}
-          </button>
-        </Card>
-      ) : (
-        <Card className="animate-rise bg-leaf-soft/50">
-          <Eyebrow>Today&apos;s check-in</Eyebrow>
-          <p className="mt-2 font-display text-[21px] leading-snug">{reflection?.line}</p>
-          {reflection?.idea && <p className="mt-2 text-[14.5px] text-ink-2">{reflection.idea}</p>}
-          {todays?.foods && todays.foods.length > 0 ? (
-            <div className="mt-4">
-              <p className="text-[13px] font-medium text-ink-2">What you had</p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {todays.foods.map((f) => (
-                  <span key={f} className="rounded-full bg-card px-3 py-1 text-[13.5px] text-ink">
-                    {f}
-                  </span>
-                ))}
-              </div>
-            </div>
-          ) : (
-            todays?.note && <p className="mt-4 text-[14px] italic text-ink-2">&ldquo;{todays.note}&rdquo;</p>
-          )}
-          {todays?.care && (
-            <p
-              className={`mt-4 rounded-2xl p-4 text-[14px] leading-relaxed ${
-                todays.care.level === "urgent" ? "border-2 border-petal bg-petal-soft text-ink" : "bg-card text-ink-2"
-              }`}
-            >
-              {todays.care.message}
-            </p>
-          )}
-          {(todays?.eating === "hard" || todays?.eating === "less") && (
+          {(todayFeel === "hard" || todayFeel === "less") && (
             <p className="mt-4 rounded-2xl bg-card p-4 text-[14px] leading-relaxed text-ink-2">
               Thank you for telling me. Some days are harder, and that&apos;s okay.
               {hardDays >= 3 &&
                 " It's been a few of those this week. Talking to a doctor can really help, and Tele-MANAS (14416) is free to call if food feels hard to think about."}
             </p>
           )}
-          <button type="button" onClick={edit} className="mt-4 text-[14px] font-medium text-leaf underline underline-offset-4">
-            Change today&apos;s check-in
-          </button>
         </Card>
       )}
 

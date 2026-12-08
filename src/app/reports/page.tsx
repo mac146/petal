@@ -58,10 +58,11 @@ function ReportsPage() {
     input.current?.click();
   }
 
-  async function read(file: File) {
+  async function read(picked: File) {
     setBusy(true);
     setError(null);
     try {
+      const file = await fitForUpload(picked);
       const body = new FormData();
       body.append("file", file);
       const res = await fetch("/api/report", { method: "POST", body, signal: AbortSignal.timeout(120_000) });
@@ -384,4 +385,25 @@ export default function Page() {
       <ReportsPage />
     </ClientOnly>
   );
+}
+
+/** Servers like Vercel accept about 4.5 MB per request. Phone photos are shrunk here; PDFs must already fit. */
+const UPLOAD_LIMIT = 4 * 1024 * 1024;
+async function fitForUpload(file: File): Promise<File> {
+  if (!file.type.startsWith("image/")) {
+    if (file.size > UPLOAD_LIMIT) throw new Error("That PDF is over 4 MB. Try a photo of each page instead.");
+    return file;
+  }
+  if (file.size <= UPLOAD_LIMIT / 2) return file;
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2400 / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.85, 0.7, 0.55]) {
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/jpeg", quality));
+    if (blob && blob.size <= UPLOAD_LIMIT) return new File([blob], "report.jpg", { type: "image/jpeg" });
+  }
+  throw new Error("That photo is too large to send. Try a closer, simpler photo.");
 }
