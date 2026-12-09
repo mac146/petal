@@ -20,7 +20,8 @@ import {
   type CycleInfo,
   type CycleSettings,
 } from "@/lib/cycle";
-import { cycleAdvice, mealWord } from "@/lib/cycle-advice";
+import { cycleAdvice } from "@/lib/cycle-advice";
+import { AdviceCheckIn, AdviceFoods, useAdviceMemory } from "@/components/AdviceParts";
 import { LOGS_KEY, type DayLog } from "@/lib/logs";
 import { eatenToday, MEALS_KEY, nextMealToLog, type DayMeals } from "@/lib/meals";
 import { useProfile } from "@/lib/profile";
@@ -65,6 +66,7 @@ function CyclePage() {
   const [reports] = useStored<SavedReport[]>(REPORTS_KEY, []);
   const [editing, setEditing] = useState<string | null>(null);
   const [editingCycle, setEditingCycle] = useState(false);
+  const adviceMemory = useAdviceMemory();
   const now = new Date();
   const today = dayKey(now);
 
@@ -102,6 +104,7 @@ function CyclePage() {
     eaten: eatenToday(todayMeals),
     nextMeal: nextMealToLog(profile.routine, hm, todayMeals),
     avoid: [...profile.dislikes, ...profile.allergies],
+    memory: adviceMemory,
   });
   const onPeriodToday = Boolean(logs[today]?.period);
   const update = (day: string, patch: Partial<DayLog>) => setLogs({ ...logs, [day]: { ...logs[day], ...patch, feel: logs[day]?.feel ?? [] } });
@@ -129,6 +132,7 @@ function CyclePage() {
       {phase && text && advice && (
         <Card>
           <span className={`inline-block rounded-full px-3 py-1 text-[12.5px] font-semibold ${PHASE_COLOR[phase]}`}>{text.name}</span>
+          <AdviceCheckIn today={today} memory={adviceMemory} className="mt-3" />
           <h2 className="mt-3 font-display text-[22px] leading-snug">{advice.title}</h2>
           {advice.because.length > 0 && (
             <p className="mt-1 text-[13.5px] text-ink-3">
@@ -139,14 +143,7 @@ function CyclePage() {
           {advice.foods.length > 0 && (
             <>
               <p className="mt-5 text-[12px] font-semibold uppercase tracking-[0.12em] text-ink-3">Food for you today</p>
-              <ul className="mt-2 space-y-2.5">
-                {advice.foods.map((f) => (
-                  <li key={f.text} className="flex gap-3 text-[15px] leading-snug">
-                    <span className="mt-0.5 w-[92px] shrink-0 text-[12.5px] font-medium uppercase tracking-wide text-leaf">{mealWord(f.meal)}</span>
-                    <span>{f.text}</span>
-                  </li>
-                ))}
-              </ul>
+              <AdviceFoods advice={advice} today={today} memory={adviceMemory} />
             </>
           )}
 
@@ -164,10 +161,24 @@ function CyclePage() {
             </>
           )}
 
+          {advice.headsUp && (
+            <p className="mt-4 rounded-2xl bg-petal-soft/60 px-4 py-3 text-[13.5px] leading-relaxed">
+              <span className="font-semibold">Your pattern: </span>
+              {advice.headsUp}
+            </p>
+          )}
+
           {advice.doctor && (
             <p role="note" className="mt-4 rounded-2xl bg-marigold-soft/60 px-4 py-3 text-[13.5px] leading-relaxed">
               {advice.doctor}
             </p>
+          )}
+
+          {advice.ahead && (
+            <div className="mt-5">
+              <p className="text-[12px] font-semibold uppercase tracking-[0.12em] text-ink-3">Coming up</p>
+              <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">{advice.ahead}</p>
+            </div>
           )}
 
           <div className="mt-5 border-t border-line pt-4">

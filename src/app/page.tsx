@@ -20,6 +20,7 @@ import { NUMBER_WORDS } from "@/lib/reflect";
 import { LAST_BACKUP_KEY } from "@/lib/backup";
 import { SYNC_KEY, type SyncState } from "@/lib/sync";
 import { useSafeCopyAvailable } from "@/components/SafeCopy";
+import { AdviceCheckIn, useAdviceMemory } from "@/components/AdviceParts";
 
 const EATING: { id: Eating; label: string }[] = [
   { id: "enough", label: "Enough" },
@@ -38,6 +39,7 @@ function TodayPage() {
   const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
   const [cycleSettings] = useStored<CycleSettings>(CYCLE_SETTINGS_KEY, {});
   const [sync] = useStored<SyncState | null>(SYNC_KEY, null);
+  const adviceMemory = useAdviceMemory();
   const [lastBackup] = useStored<string | null>(LAST_BACKUP_KEY, null);
   const [safeSnooze, setSafeSnooze] = useStored<string | null>("petal.safeSnooze", null);
   const cloud = useSafeCopyAvailable();
@@ -120,6 +122,7 @@ function TodayPage() {
         eaten,
         nextMeal,
         avoid: [...profile.dislikes, ...profile.allergies],
+        memory: adviceMemory,
       })?.foods[0]
     : undefined;
   const weekAgo = new Date(now);
@@ -288,6 +291,7 @@ function TodayPage() {
           <ArrowIcon width={18} height={18} className="shrink-0 text-ink-3" />
         </Link>
       )}
+      {cycle && !discreet && <AdviceCheckIn today={today} memory={adviceMemory} />}
 
       {/* One small thing */}
       <Card>

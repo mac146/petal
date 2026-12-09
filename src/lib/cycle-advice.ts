@@ -2,7 +2,8 @@ import { fitsStyle } from "./diet";
 import type { FoodStyle, Nutrient } from "./kb";
 import type { DayLog } from "./logs";
 import { alreadyHad, type MealId } from "./meals";
-import { addDays, painLevel, type CycleInfo, type Phase } from "./cycle";
+import { addDays, diffDays, painLevel, type CycleInfo, type Phase } from "./cycle";
+import type { AdviceMemory } from "./advice-memory";
 
 /**
  * Food and care for her day, from what she logged: phase, day of period, pain, flow, signs,
@@ -62,10 +63,16 @@ export type Advice = {
   title: string;
   /** What Petal noticed, in her words: "Day 2 of your period", "cramps 7/10". */
   because: string[];
-  foods: { text: string; meal: MealId }[];
+  foods: { id: string; text: string; meal: MealId; /** She said it helped her before. */ helped: boolean }[];
   care: string[];
   /** Shown when something she logged is worth a doctor's look. */
   doctor?: string;
+  /** What these ideas are for today, in her words, to ask "did it help?" tomorrow. */
+  reasons: string[];
+  /** A sign that came around this time in her past cycles. */
+  headsUp?: string;
+  /** What's coming in the next few days. */
+  ahead?: string;
 };
 
 type Ctx = {
@@ -79,6 +86,8 @@ type Ctx = {
   nextMeal: MealId | null;
   /** Foods she never wants suggested, and allergies. */
   avoid: string[];
+  /** Ideas she hid, tried and rated. */
+  memory?: AdviceMemory;
 };
 
 const MEAL_WORD: Record<MealId, string> = { breakfast: "breakfast", lunch: "lunch", snack: "evening snack", dinner: "dinner" };
@@ -92,7 +101,7 @@ function dayHash(s: string) {
 }
 
 export function cycleAdvice(ctx: Ctx): Advice | null {
-  const { info, logs, today, style, focus, eaten, nextMeal, avoid } = ctx;
+  const { info, logs, today, style, focus, eaten, nextMeal, avoid, memory = {} } = ctx;
   if (!info.phase) return null;
   const phase: Phase = info.phase;
   const t = logs[today];
@@ -155,6 +164,15 @@ export function cycleAdvice(ctx: Ctx): Advice | null {
     add("magnesium", 1);
     add("energy", 1);
   }
+  // Something that came around now in her past cycles, and isn't logged today: get ahead of it.
+  const coming = signPattern(logs, info, today);
+  let headsUp: string | undefined;
+  let headsUpWord: string | undefined;
+  if (coming && !signs.has(coming.sign) && !(coming.sign === "Cramps" && cramps)) {
+    headsUp = coming.text;
+    headsUpWord = coming.word;
+    for (const tag of SIGN_TAGS[coming.sign] ?? []) add(tag, 1.5);
+  }
   if (phase === "follicular") {
     add("protein", 2);
     add("iron", 1);
@@ -182,14 +200,26 @@ export function cycleAdvice(ctx: Ctx): Advice | null {
   const upcoming = nextMeal ? ORDER.slice(ORDER.indexOf(nextMeal)) : [];
   const avoidRe = avoid.map((a) => a.trim().toLowerCase()).filter(Boolean);
   const seed = dayHash(today);
+  const hidden = new Set(memory.hidden ?? []);
+  const rated = memory.rated ?? {};
+  // Shown on the last two days (not today, so today's list stays put while she looks at it).
+  const recent = new Set([...(memory.shown?.[addDays(today, -1)] ?? []), ...(memory.shown?.[addDays(today, -2)] ?? [])]);
   const scored = FOODS.filter(
-    (f) => fitsStyle(f.text, style) && !alreadyHad(f.text, eaten) && !avoidRe.some((a) => f.text.toLowerCase().includes(a)),
+    (f) =>
+      !hidden.has(f.id) &&
+      (rated[f.id] ?? 0) > -2 &&
+      fitsStyle(f.text, style) &&
+      !alreadyHad(f.text, eaten) &&
+      !avoidRe.some((a) => f.text.toLowerCase().includes(a)),
   )
     .map((f) => {
       const meal = upcoming.find((m) => f.meals.includes(m));
+      const fit = f.tags.reduce((s, tag) => s + (w.get(tag) ?? 0), 0);
       const score =
-        f.tags.reduce((s, tag) => s + (w.get(tag) ?? 0), 0) +
+        fit +
         (meal === nextMeal ? 2 : meal ? 1 : 0) + // sooner is more useful
+        (fit > 0 ? (rated[f.id] ?? 0) * 1.5 : 0) + // what helped her, when it fits today
+        (recent.has(f.id) ? -2.5 : 0) + // something new each day
         ((dayHash(f.id) ^ seed) % 100) / 1000; // tie-break, changes daily
       return { f, meal: meal ?? f.meals[0], score, usable: Boolean(meal) || !nextMeal };
     })
@@ -205,7 +235,7 @@ export function cycleAdvice(ctx: Ctx): Advice | null {
     const top = [...x.f.tags].sort((a, b) => (w.get(b) ?? 0) - (w.get(a) ?? 0))[0];
     if (usedTags.has(top) && foods.length < 2) continue;
     if (usedMeals.has(x.meal) && scored.length > 6 && foods.length < 2) continue;
-    foods.push({ text: x.f.text, meal: x.meal });
+    foods.push({ id: x.f.id, text: x.f.text, meal: x.meal, helped: (rated[x.f.id] ?? 0) > 0 });
     usedTags.add(top);
     usedMeals.add(x.meal);
   }
@@ -262,13 +292,108 @@ export function cycleAdvice(ctx: Ctx): Advice | null {
             ? "Get ready, gently"
             : "Keep to regular meals";
 
+  // In her words, for "Did it help with …?" tomorrow.
+  const reasons = because.filter((b) => !/^Day \d|report/.test(b)).map((b) => b.replace(/^pain \d+\/10$/, "the pain"));
+
   return {
     title,
     because: because.slice(0, 4),
-    foods: foods.map((f) => ({ ...f })),
+    foods: foods.sort((a, b) => ORDER.indexOf(a.meal) - ORDER.indexOf(b.meal)),
     care: care.slice(0, 3).map((c) => c.text),
     doctor,
+    reasons: [...new Set([...reasons, ...(headsUpWord ? [headsUpWord] : [])])].slice(0, 2),
+    headsUp,
+    ahead: comingUp(info, today),
   };
+}
+
+// ---- Her own patterns
+
+const SIGN_TAGS: Record<string, Tag[]> = {
+  Cramps: ["cramps", "warm", "magnesium"],
+  "Back pain": ["warm", "cramps"],
+  Bloating: ["bloating", "light"],
+  Cravings: ["cravings"],
+  Headache: ["hydration"],
+  "Mood swings": ["magnesium", "energy"],
+  Low: ["magnesium", "energy"],
+  Irritable: ["magnesium"],
+  Tired: ["iron", "energy"],
+};
+const WATCH = Object.keys(SIGN_TAGS).concat("Tender breasts", "Acne");
+
+function signsOn(l: DayLog | undefined): string[] {
+  if (!l) return [];
+  const out = new Set([...(l.cycleSigns ?? []), ...(l.feel ?? [])].filter((s) => WATCH.includes(s)));
+  if (l.energy === "Tired") out.add("Tired");
+  if ((painLevel(l) ?? 0) >= 5) out.add("Cramps");
+  return [...out];
+}
+
+/**
+ * A sign she logged at about this point in at least two of her past cycles, coming up today or in the next 3 days.
+ * Points in a cycle are counted from the period start that follows (before a period) or from the start (during one),
+ * because that's what stays steady when cycle lengths vary.
+ */
+export function signPattern(logs: Record<string, DayLog>, info: CycleInfo, today: string): { sign: string; word: string; text: string } | undefined {
+  const starts = info.starts;
+  if (starts.length < 2 || !info.phase || info.phase === "late") return;
+  // Where she is now: days before the next period (negative), or day of period (0 = first day).
+  const now = info.phase === "period" ? (info.periodDay ?? 1) - 1 : info.nextStart ? -diffDays(info.nextStart, today) : undefined;
+  if (now === undefined || now < -10) return;
+  const look = new Set([now, now + 1, now + 2, now + 3].filter((o) => o >= -10 && o <= 3 && (info.phase === "period" ? o >= 0 : true)));
+
+  // For each past cycle, which signs fell in that window.
+  const seen = new Map<string, Set<number>>();
+  const at = new Map<string, number[]>();
+  let cycles = 0;
+  for (let i = 0; i < starts.length; i++) {
+    const start = starts[i];
+    const ongoing = i === starts.length - 1 && info.phase === "period";
+    const prev = starts[i - 1];
+    let counted = false;
+    for (const o of look) {
+      // o < 0: the days before this period (needs a full cycle before it); o >= 0: during it (not the one going on now).
+      if (o < 0 && (!prev || diffDays(start, prev) > 60)) continue;
+      if (o >= 0 && ongoing) continue;
+      counted = true;
+      for (const sign of signsOn(logs[addDays(start, o)])) {
+        if (!seen.has(sign)) seen.set(sign, new Set());
+        seen.get(sign)!.add(i);
+        at.set(sign, [...(at.get(sign) ?? []), o]);
+      }
+    }
+    if (counted) cycles++;
+  }
+  const best = [...seen.entries()].filter(([, c]) => c.size >= 2).sort((a, b) => b[1].size - a[1].size)[0];
+  if (!best) return;
+  const [sign, hits] = best;
+  const offsets = at.get(sign)!;
+  const typical = offsets.sort((a, b) => a - b)[Math.floor(offsets.length / 2)];
+  const word = sign === "Low" ? "feeling low" : sign === "Tired" ? "feeling tired" : sign.toLowerCase();
+  const when = typical <= now ? "around now" : typical - now === 1 ? "around tomorrow" : `in about ${typical - now} days`;
+  const where = typical >= 0 ? `on day ${typical + 1} of your period` : `${-typical} ${typical === -1 ? "day" : "days"} before your period`;
+  return {
+    sign,
+    word,
+    text: `In ${hits.size} of your last ${cycles} cycles you had ${word} ${where}. That's ${when}, so today's ideas get ahead of it.`,
+  };
+}
+
+function comingUp(info: CycleInfo, today: string): string | undefined {
+  const until = info.daysUntilNext;
+  if (info.phase === "period") {
+    const left = info.avgPeriod - (info.periodDay ?? 0);
+    return left >= 1 ? `Your period usually lasts about ${info.avgPeriod} days. Petal changes the ideas as each day goes.` : "Your period may end soon. Energy usually comes back over the next few days.";
+  }
+  if (info.phase === "late" || until === undefined) return;
+  if (until <= 3 && until >= 1) return `Your period could start in about ${until} ${until === 1 ? "day" : "days"}. When it does, tap "My period started today" and the ideas switch to period care.`;
+  if (info.ovulation && info.fertileStart) {
+    const toFertile = diffDays(info.fertileStart, today);
+    if (toFertile >= 1 && toFertile <= 3) return `Your fertile days likely start in ${toFertile} ${toFertile === 1 ? "day" : "days"}.`;
+  }
+  if (info.phase === "luteal" && until <= 7) return `About a week to your next period. PMS signs, if you get them, often start now. Log them and Petal learns your pattern.`;
+  return undefined;
 }
 
 export const mealWord = (m: MealId) => MEAL_WORD[m];
