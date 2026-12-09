@@ -80,10 +80,13 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
 }
 
 let enabled: Promise<boolean> | null = null;
-/** False when the server has no storage set up; Petal then offers backup files only. */
+/** False when the server has no storage set up. Only a "yes" is remembered; a "no" is asked again next time. */
 export function safeCopyAvailable() {
   enabled ??= call<{ enabled: boolean }>({ op: "status" })
-    .then((r) => r.enabled)
+    .then((r) => {
+      if (!r.enabled) enabled = null;
+      return r.enabled;
+    })
     .catch(() => {
       enabled = null;
       return false;
@@ -110,7 +113,9 @@ export async function uploadSafeCopy(code: string, backup: Backup = makeBackup()
 export async function fetchSafeCopy(input: string): Promise<{ code: string; backup: Backup; summary: BackupSummary }> {
   const code = cleanCode(input);
   if (!code) throw new Error("A Petal code has 16 letters and numbers, like ABCD-EFGH-JKLM-NPQR.");
-  const { blob } = await call<{ blob: string | null }>({ op: "get", id: await idFor(code) });
+  const res = await call<{ blob?: string | null; enabled?: boolean }>({ op: "get", id: await idFor(code) });
+  if (res.enabled === false) throw new Error("Restoring with a Petal code isn't available right now. If you have a backup file, use that below.");
+  const blob = res.blob;
   if (!blob) throw new Error("No safe copy found for that code. Check each letter and try again.");
   let text: string;
   try {

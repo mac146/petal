@@ -234,7 +234,7 @@ export function SafeCopyCard() {
 /** First screen: get your data back, with a Petal code or a backup file. */
 export function RestoreChooser({ label, className }: { label: string; className?: string }) {
   const router = useRouter();
-  const available = useSafeCopyAvailable();
+  // Always offer the code: the check for safe copy may still be running, and the server answers clearly if it's off.
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -252,8 +252,6 @@ export function RestoreChooser({ label, className }: { label: string; className?
       setBusy(false);
     }
   }
-
-  if (!available) return <RestoreBackup label={label} className={className} />;
 
   return (
     <>
