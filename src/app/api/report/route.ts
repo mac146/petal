@@ -62,6 +62,8 @@ export async function POST(req: Request) {
       [{ inlineData: { mimeType, data } }, { text: "Read this lab report." }],
       SCHEMA,
       reportReader.instructions,
+      // A retried upload of the same file isn't read twice. Health data: kept in memory for 15 minutes only.
+      { cacheMs: 15 * 60_000 },
     );
     const results = (draft.results ?? [])
       .filter((r) => r?.test)

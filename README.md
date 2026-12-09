@@ -41,6 +41,8 @@ Next.js 16 (App Router), React 19, Tailwind CSS v4, TypeScript, and Gemini throu
 - **Safe copy** (optional, in **Me**): Petal locks all your data on the phone with a 16-character Petal code (AES-256, key derived from the code) and stores only the locked copy on the server. The server never sees the code or anything readable, so a lost code can't be recovered. Restore on any phone from the first screen with **Used Petal before?**. Chrome can keep the code in Google Password Manager.
 - Safe copy needs an Upstash Redis database connected to the Vercel project (Storage → Create → Upstash for Redis, free tier). Without it, Petal offers backup files only.
 - Delete everything also deletes the safe copy.
+- **What Petal remembers**: Ask keeps short facts you share ("works night shifts", "doesn't like karela") on your phone and sends them only with your own questions. See or remove them in **Me**. Weights, calories and doses are never kept.
+- To save Gemini calls, meal notes Petal has already read are kept on the phone and never sent again; the server also reuses a reading for the same meal words (24 h) or the same report file (15 min, in memory only).
 - The app opens and logs meals without internet. Ask and reading reports need a connection.
 - Report files are sent once to Gemini to be read and are not stored; only the values you confirm are saved.
 - On Gemini's free tier, Google may use prompts to improve its models. Use a paid key before real health data goes through it.

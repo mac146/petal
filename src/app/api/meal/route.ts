@@ -38,7 +38,10 @@ export async function POST(req: Request) {
   const offline = matchGroups(note);
 
   try {
-    const out = await generateJson<Read>(mealReader.models(), note, SCHEMA, mealReader.instructions);
+    // Same words, same reading: "poha and chai" is read once per server, not every morning.
+    const out = await generateJson<Read>(mealReader.models(), note.toLowerCase().replace(/\s+/g, " "), SCHEMA, mealReader.instructions, {
+      cacheMs: 24 * 3600_000,
+    });
     const foods = (out.foods ?? [])
       .filter((f) => f?.name)
       .slice(0, 12)

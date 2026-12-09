@@ -1,7 +1,9 @@
 "use client";
 
+import ClientOnly from "@/components/ClientOnly";
 import { readProfile } from "@/lib/profile";
 import { addToTodaysLog } from "@/lib/logs";
+import { addMemory, forgetMemory, readMemories } from "@/lib/memory";
 import { REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 import { writeStored } from "@/lib/store";
 import Link from "next/link";
@@ -66,6 +68,29 @@ function saveActions(actions: { tool: string; data?: Record<string, string> }[])
       });
     }
     if (a.tool === "log_symptom" && a.data?.symptom) addToTodaysLog(a.data.symptom);
+    if (a.tool === "remember" && a.data?.fact) addMemory(a.data.fact);
+    if (a.tool === "forget" && a.data?.fact) forgetMemory(a.data.fact);
+  }
+}
+
+/** The current chat survives leaving the page, for two days. Older chats start fresh. */
+const CHAT_KEY = "petal.chat";
+const CHAT_KEEP_MS = 2 * 24 * 3600_000;
+function loadChat(): Msg[] {
+  try {
+    const c = JSON.parse(localStorage.getItem(CHAT_KEY) ?? "null") as { at: string; messages: Msg[] } | null;
+    if (!c || Date.now() - new Date(c.at).getTime() > CHAT_KEEP_MS || !Array.isArray(c.messages)) return [];
+    return c.messages;
+  } catch {
+    return [];
+  }
+}
+function saveChat(messages: Msg[]) {
+  try {
+    if (messages.length) localStorage.setItem(CHAT_KEY, JSON.stringify({ at: new Date().toISOString(), messages: messages.slice(-20) }));
+    else localStorage.removeItem(CHAT_KEY);
+  } catch {
+    // Storage blocked: the chat just isn't kept.
   }
 }
 
@@ -79,8 +104,12 @@ function latestSaved(): SavedReport | undefined {
   }
 }
 
-export default function AskPage() {
-  const [messages, setMessages] = useState<Msg[]>([]);
+function AskPage() {
+  const [messages, setMessagesState] = useState<Msg[]>(loadChat);
+  const setMessages = (m: Msg[]) => {
+    setMessagesState(m);
+    saveChat(m);
+  };
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
@@ -100,7 +129,12 @@ export default function AskPage() {
       const res = await fetch("/api/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next.map(({ role, text }) => ({ role, text })), report: latestSaved(), profile: readProfile() }),
+        body: JSON.stringify({
+          messages: next.map(({ role, text }) => ({ role, text })),
+          report: latestSaved(),
+          profile: readProfile(),
+          memory: readMemories().map((m) => m.text),
+        }),
       });
       const data = await res.json();
       saveActions(data.actions ?? []);
@@ -124,6 +158,11 @@ export default function AskPage() {
           <p className="font-display text-[20px] leading-none">Ask Petal</p>
           <p className="mt-1 text-[12px] text-ink-3">Food ideas and plain-words explanations</p>
         </div>
+        {messages.length > 0 && (
+          <button type="button" onClick={() => setMessages([])} disabled={busy} className="ml-auto min-h-11 px-2 text-[14px] font-medium text-ink-2">
+            New chat
+          </button>
+        )}
       </header>
 
       <div className="flex-1 space-y-4 py-4">
@@ -211,5 +250,13 @@ export default function AskPage() {
         <p className="mt-2 text-center text-[11.5px] text-ink-3">Petal is not a doctor. Ambulance: 108 · Emergency: 112.</p>
       </form>
     </div>
+  );
+}
+
+export default function Page() {
+  return (
+    <ClientOnly>
+      <AskPage />
+    </ClientOnly>
   );
 }

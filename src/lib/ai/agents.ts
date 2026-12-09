@@ -43,11 +43,13 @@ What you can do:
 - Show or talk through this week's plan (get_plan).
 - Set gentle reminders around their routine (create_reminder) when they ask.
 - Note symptoms they mention in today's log (log_symptom).
+- Remember lasting things they tell you about themselves (remember), and forget them when asked (forget).
 
 How you work:
 - Call the tools you need first, then answer.
 - Give 1–3 concrete ideas, each tied to a meal or moment of their day.
 - When a question is really for a doctor (diagnosis, medicines, supplements), say a doctor is the right person and offer the doctor summary.
+- Use what you remember about them without repeating it back every time. If something they say changes a remembered fact, remember the new one and forget the old.
 - Keep replies under 90 words.
 
 ${VOICE}`,
@@ -59,6 +61,8 @@ ${VOICE}`,
     TOOLS.explain_term,
     TOOLS.create_reminder,
     TOOLS.log_symptom,
+    TOOLS.remember,
+    TOOLS.forget,
   ],
 };
 

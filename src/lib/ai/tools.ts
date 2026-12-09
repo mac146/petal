@@ -3,6 +3,7 @@ import { profile as sampleProfile, type Profile } from "@/lib/data";
 import { ADD_ONS, FOODS, TERMS, searchFoods, type FoodStyle, type Nutrient } from "@/lib/kb";
 import { planFor } from "@/lib/data";
 import { fitsStyle } from "@/lib/diet";
+import { checkInput, checkOutput } from "./safety";
 
 /**
  * Tools are the abilities agents have. Each one is a Gemini function declaration
@@ -18,7 +19,7 @@ export type ReportData = {
   results: { test: string; value: number; unit: string; low: number | null; high: number | null; plain?: string }[];
 };
 /** Per-request context: what tools did, and the person's latest checked report if they have one. */
-export type ToolCtx = { actions: Action[]; report?: ReportData; profile?: Profile };
+export type ToolCtx = { actions: Action[]; report?: ReportData; profile?: Profile; memory?: string[] };
 
 export type Tool = {
   name: string;
@@ -132,6 +133,42 @@ export const TOOLS: Record<string, Tool> = {
       const r = { time, title: String(a.title ?? "").slice(0, 40) || "Reminder", body: String(a.body ?? "").slice(0, 120) };
       ctx.actions.push({ tool: "create_reminder", summary: `Daily reminder at ${time}: ${r.title}`, data: r });
       return { ok: true, reminder: r, note: "Saved on their phone. It shows on Today and in Me, every day at this time." };
+    },
+  },
+
+  remember: {
+    name: "remember",
+    description:
+      "Remember a lasting fact the person shared about themselves that will help future advice: their routine or work shifts, foods they love or avoid, who cooks at home, a health condition they mention (e.g. PCOS, thyroid), fasting days, a goal like 'more energy'. One short fact in their words, third person, e.g. 'Works night shifts'. Not for one-off things (what they ate today), not for anything they ask you not to keep, and never weights, calories or doses.",
+    parameters: {
+      type: "object",
+      properties: { fact: { type: "string", description: "One short fact, under 100 characters." } },
+      required: ["fact"],
+    },
+    run: (a, ctx) => {
+      const fact = String(a.fact ?? "").replace(/\s+/g, " ").trim().slice(0, 120);
+      if (fact.length < 3) return { ok: false };
+      // Diet-pressure numbers and crisis words are never kept.
+      if (!checkOutput(fact) || checkInput(fact)?.level === "urgent") return { ok: false, note: "Not something Petal keeps." };
+      if ((ctx.memory ?? []).some((m) => m.toLowerCase() === fact.toLowerCase())) return { ok: true, note: "Already remembered." };
+      ctx.actions.push({ tool: "remember", summary: `Remembered: ${fact}`, data: { fact } });
+      return { ok: true, note: "Saved on their phone. They can see or remove it in Me." };
+    },
+  },
+
+  forget: {
+    name: "forget",
+    description: "Forget something Petal remembered, when the person asks (e.g. 'forget that I work nights', 'that's not true any more').",
+    parameters: {
+      type: "object",
+      properties: { fact: { type: "string", description: "The remembered fact to drop, as close to the saved words as you can." } },
+      required: ["fact"],
+    },
+    run: (a, ctx) => {
+      const fact = String(a.fact ?? "").trim().slice(0, 120);
+      if (!fact) return { ok: false };
+      ctx.actions.push({ tool: "forget", summary: `Forgot: ${fact}`, data: { fact } });
+      return { ok: true };
     },
   },
 

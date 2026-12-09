@@ -15,6 +15,33 @@ export type Eating = "enough" | "less" | "hard";
 
 export const MEALS_KEY = "petal.meals";
 export const FEEL_KEY = "petal.dayfeel";
+/** Meal notes the reader already understood, so the same words are never sent twice. */
+export const MEAL_READS_KEY = "petal.mealReads";
+const MAX_READS = 150;
+export const readKey = (note: string) => note.toLowerCase().replace(/\s+/g, " ").trim();
+
+export function knownRead(note: string): Item[] | undefined {
+  try {
+    const all = JSON.parse(localStorage.getItem(MEAL_READS_KEY) ?? "{}") as Record<string, Item[]>;
+    return all[readKey(note)];
+  } catch {
+    return undefined;
+  }
+}
+
+export function rememberRead(note: string, items: Item[]) {
+  try {
+    const all = JSON.parse(localStorage.getItem(MEAL_READS_KEY) ?? "{}") as Record<string, Item[]>;
+    const k = readKey(note);
+    delete all[k];
+    all[k] = items; // newest last
+    const keys = Object.keys(all);
+    for (const old of keys.slice(0, Math.max(0, keys.length - MAX_READS))) delete all[old];
+    localStorage.setItem(MEAL_READS_KEY, JSON.stringify(all));
+  } catch {
+    // Storage full or blocked: just read it again next time.
+  }
+}
 
 export const MEALS: { id: MealId; label: string; routine: "breakfast" | "lunch" | "snack" | "dinner"; placeholder: string }[] = [
   { id: "breakfast", label: "Breakfast", routine: "breakfast", placeholder: "Poha and chai" },

@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { ApiError, GoogleGenAI, type Content, type GenerateContentConfig, type Part } from "@google/genai";
 import type { Agent } from "./agents";
 import type { Action, ToolCtx } from "./tools";
@@ -98,13 +99,52 @@ async function runOnModel(agent: Agent, model: string, history: Content[], ctx: 
   return { text: "", actions: ctx.actions, model };
 }
 
-/** One structured-output call (no tools) that walks a model chain. */
+// ---- A small in-memory cache of structured readings (per server instance).
+// The same meal note or the same report file is read once, not once per try.
+// Kept in memory only, never written anywhere, and dropped after `cacheMs`.
+const CACHE_MAX = 300;
+const cache = new Map<string, { until: number; value: unknown }>();
+
+function cacheKey(prompt: string | Part[], schema: Record<string, unknown>, system: string) {
+  const h = createHash("sha256");
+  h.update(system).update("\0").update(JSON.stringify(schema)).update("\0");
+  h.update(typeof prompt === "string" ? prompt : JSON.stringify(prompt));
+  return h.digest("hex");
+}
+
+function fromCache<T>(key: string): T | undefined {
+  const hit = cache.get(key);
+  if (!hit) return undefined;
+  cache.delete(key);
+  if (hit.until < Date.now()) return undefined;
+  cache.set(key, hit); // most recently used goes last
+  return structuredClone(hit.value) as T;
+}
+
+function toCache(key: string, value: unknown, ms: number) {
+  cache.set(key, { until: Date.now() + ms, value: structuredClone(value) });
+  while (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
+}
+
+/** One structured-output call (no tools) that walks a model chain. Pass `cacheMs` to reuse a recent identical reading. */
 export async function generateJson<T>(
   models: string[],
   prompt: string | Part[],
   schema: Record<string, unknown>,
   system: string,
+  opts: { cacheMs?: number } = {},
 ): Promise<T> {
+  const key = opts.cacheMs ? cacheKey(prompt, schema, system) : "";
+  if (key) {
+    const hit = fromCache<T>(key);
+    if (hit !== undefined) return hit;
+  }
+  const value = await readJson<T>(models, prompt, schema, system);
+  if (key) toCache(key, value, opts.cacheMs!);
+  return value;
+}
+
+async function readJson<T>(models: string[], prompt: string | Part[], schema: Record<string, unknown>, system: string): Promise<T> {
   const now = Date.now();
   const ready = models.filter((m) => (coolingUntil.get(m) ?? 0) <= now);
   let last: unknown;

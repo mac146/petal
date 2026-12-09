@@ -13,6 +13,7 @@ import { deleteEverything, useProfile } from "@/lib/profile";
 import { canTrackCycle } from "@/lib/cycle";
 import { useStored } from "@/lib/store";
 import { SafeCopyCard } from "@/components/SafeCopy";
+import { MEMORY_KEY, type Memory } from "@/lib/memory";
 import { deleteSafeCopy, SYNC_KEY, type SyncState } from "@/lib/sync";
 import { fmtTime, MEAL_OFF_KEY, mealReminders, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 
@@ -160,6 +161,8 @@ function MePage() {
         How to use Petal <ArrowIcon width={18} height={18} />
       </Link>
 
+      <MemoryCard />
+
       <SafeCopyCard />
 
       <Card className="!py-2">
@@ -201,6 +204,64 @@ function MePage() {
         </Sheet>
       )}
     </div>
+  );
+}
+
+function MemoryCard() {
+  const [memories, setMemories] = useStored<Memory[]>(MEMORY_KEY, []);
+  const [confirm, setConfirm] = useState(false);
+  return (
+    <Card id="memory" className="scroll-mt-6">
+      <Eyebrow>What Petal remembers</Eyebrow>
+      {memories.length === 0 ? (
+        <p className="mt-2 text-[14.5px] leading-relaxed text-ink-2">
+          Nothing yet. Tell Petal things like &ldquo;I work night shifts&rdquo; or &ldquo;I don&apos;t like karela&rdquo; in Ask, and it will
+          keep them in mind next time.
+        </p>
+      ) : (
+        <>
+          <p className="mt-2 text-[13.5px] leading-relaxed text-ink-3">
+            From your chats in Ask. Kept on this phone and used only to answer you. Remove anything that&apos;s wrong.
+          </p>
+          <ul className="mt-3 divide-y divide-line">
+            {memories.map((m) => (
+              <li key={m.id} className="flex items-center gap-3 py-2">
+                <span className="min-w-0 flex-1 text-[15px]">{m.text}</span>
+                <button
+                  type="button"
+                  aria-label={`Forget: ${m.text}`}
+                  onClick={() => setMemories(memories.filter((x) => x.id !== m.id))}
+                  className="min-h-11 shrink-0 px-2 text-[14px] text-ink-2"
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+          {confirm ? (
+            <div className="mt-2 flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setMemories([]);
+                  setConfirm(false);
+                }}
+                className="min-h-11 flex-1 rounded-2xl bg-[#a2412c] text-[14.5px] font-semibold text-white"
+              >
+                Yes, forget all
+              </button>
+              <button type="button" onClick={() => setConfirm(false)} className="min-h-11 flex-1 rounded-2xl border border-line text-[14.5px]">
+                Keep
+              </button>
+            </div>
+          ) : (
+            <button type="button" onClick={() => setConfirm(true)} className="mt-1 min-h-11 text-[14.5px] font-medium text-[#a2412c]">
+              Forget everything
+            </button>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

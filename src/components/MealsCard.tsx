@@ -5,7 +5,7 @@ import { Card, Chip, Eyebrow } from "@/components/ui";
 import { CheckIcon, PlusIcon } from "@/components/Icons";
 import { matchGroups } from "@/lib/meal-words";
 import { checkInput } from "@/lib/ai/safety";
-import { MEALS, quickPicks, type DayMeals, type Meal, type MealId } from "@/lib/meals";
+import { knownRead, MEALS, quickPicks, rememberRead, type DayMeals, type Meal, type MealId } from "@/lib/meals";
 import type { FoodStyle } from "@/lib/kb";
 
 type Props = {
@@ -48,8 +48,10 @@ export default function MealsCard({ day, yesterday, history, style, routine, cur
       .filter(Boolean)
       .map((n) => ({ name: n, groups: matchGroups(n) }));
     const care = checkInput(note) ?? undefined;
-    onSave(id, { note, items, ...(care ? { care } : {}) });
+    const known = knownRead(note);
+    onSave(id, { note, items: known ?? items, ...(care ? { care } : {}) });
     setOpen(null);
+    if (known) return; // Read before: no need to ask again.
     fetch("/api/meal", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -57,8 +59,10 @@ export default function MealsCard({ day, yesterday, history, style, routine, cur
       signal: AbortSignal.timeout(45_000),
     })
       .then((r) => r.json())
-      .then((read: { foods?: Meal["items"] }) => {
-        if (read.foods?.length) onRefine(id, note, read.foods);
+      .then((read: { foods?: Meal["items"]; source?: string }) => {
+        if (!read.foods?.length) return;
+        if (read.source === "gemini") rememberRead(note, read.foods);
+        onRefine(id, note, read.foods);
       })
       .catch(() => {
         // Offline or Gemini busy: the word match stays.
