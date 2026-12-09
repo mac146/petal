@@ -3,6 +3,7 @@ import { Fraunces, Instrument_Sans } from "next/font/google";
 import TabBar from "@/components/TabBar";
 import OnboardingGate from "@/components/OnboardingGate";
 import ServiceWorker from "@/components/ServiceWorker";
+import SyncAgent from "@/components/SyncAgent";
 import "./globals.css";
 
 const fraunces = Fraunces({
@@ -38,6 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <TabBar />
           <OnboardingGate />
           <ServiceWorker />
+          <SyncAgent />
         </div>
       </body>
     </html>

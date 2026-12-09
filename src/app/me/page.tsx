@@ -12,8 +12,8 @@ import type { FoodStyle } from "@/lib/kb";
 import { deleteEverything, useProfile } from "@/lib/profile";
 import { canTrackCycle } from "@/lib/cycle";
 import { useStored } from "@/lib/store";
-import RestoreBackup from "@/components/RestoreBackup";
-import { fmtWhen, LAST_BACKUP_KEY, saveBackup } from "@/lib/backup";
+import { SafeCopyCard } from "@/components/SafeCopy";
+import { deleteSafeCopy, SYNC_KEY, type SyncState } from "@/lib/sync";
 import { fmtTime, MEAL_OFF_KEY, mealReminders, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 
 const GENDERS: { id: NonNullable<Profile["gender"]>; label: string }[] = [
@@ -69,6 +69,7 @@ function MePage() {
   const router = useRouter();
   const [profile, setProfile] = useProfile();
   const [cycleOn, setCycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const [sync] = useStored<SyncState | null>(SYNC_KEY, null);
   const [discreet, setDiscreet] = useStored<boolean>("petal.discreet", false);
   const [editing, setEditing] = useState<"details" | "times" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -159,11 +160,11 @@ function MePage() {
         How to use Petal <ArrowIcon width={18} height={18} />
       </Link>
 
-      <BackupCard />
+      <SafeCopyCard />
 
       <Card className="!py-2">
         <div className="divide-y divide-line">
-          <Row label="Where your data is kept" value="On this phone only" />
+          <Row label="Where your data is kept" value={sync ? "This phone, plus a locked safe copy" : "On this phone only"} />
           <Row label="What Petal sends to AI" value="Only what a question needs" />
           <div className="py-3">
             <button type="button" onClick={() => setConfirmDelete(true)} className="min-h-11 text-[15px] font-medium text-[#a2412c]">
@@ -181,12 +182,13 @@ function MePage() {
         <Sheet label="Delete everything" onClose={() => setConfirmDelete(false)}>
           <h2 className="font-display text-[24px] leading-tight">Delete everything?</h2>
           <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
-            This removes every meal, report, log, reminder and detail Petal has kept on this phone. It can&apos;t be undone.
+            This removes every meal, report, log, reminder and detail Petal has kept on this phone{sync ? ", and deletes your safe copy" : ""}. It can&apos;t be undone.
           </p>
           <button
             type="button"
-            onClick={() => {
-              deleteEverything();
+            onClick={async () => {
+              if (sync) await deleteSafeCopy(sync.code).catch(() => undefined);
+              await deleteEverything();
               router.push("/");
             }}
             className="mt-6 min-h-12 w-full rounded-2xl bg-[#a2412c] text-[15.5px] font-semibold text-white"
@@ -199,42 +201,6 @@ function MePage() {
         </Sheet>
       )}
     </div>
-  );
-}
-
-function BackupCard() {
-  const [last] = useStored<string | null>(LAST_BACKUP_KEY, null);
-  const [status, setStatus] = useState<string | null>(null);
-  const twoWeeksAgo = new Date();
-  twoWeeksAgo.setDate(twoWeeksAgo.getDate() - 14);
-  const stale = !last || new Date(last) < twoWeeksAgo;
-
-  return (
-    <Card>
-      <Eyebrow>Your data</Eyebrow>
-      <p className="mt-2 text-[15px] leading-relaxed">
-        Petal keeps everything on this phone. Save a backup now and then, so a new phone or cleared browser doesn&apos;t lose it.
-      </p>
-      <p className={`mt-2 text-[13.5px] ${stale ? "text-marigold-deep" : "text-ink-3"}`}>
-        {last ? `Last backup: ${fmtWhen(last)}` : "No backup yet"}
-      </p>
-      <button
-        type="button"
-        onClick={async () => {
-          const r = await saveBackup();
-          setStatus(r === "shared" ? "Backup shared. Keep it somewhere safe, like Drive." : r === "downloaded" ? "Backup saved to your Downloads." : null);
-        }}
-        className="mt-4 min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper"
-      >
-        Save a backup
-      </button>
-      {status && (
-        <p role="status" className="mt-2 text-[13.5px] text-leaf">
-          {status}
-        </p>
-      )}
-      <RestoreBackup label="Restore from a backup" className="mt-1 min-h-12 w-full text-[15px] font-medium text-ink-2" />
-    </Card>
   );
 }
 

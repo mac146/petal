@@ -150,7 +150,8 @@ export default function GuidePage() {
           <>Tap <B>Edit</B> next to <B>Your day</B> to set your meal times. Today&apos;s meals and reminders follow them.</>,
           <>Turn on discreet wording if others may see your phone.</>,
           <>Seeing a doctor? Open <B>Summary for your doctor</B> and tap <B>Save as PDF or print</B>.</>,
-          <>Tap <B>Save a backup</B> now and then and keep the file in Drive or WhatsApp. On a new phone, tap <B>Restore a backup</B> on the first screen.</>,
+          <>Tap <B>Turn on safe copy</B> and keep your Petal code (save it in Google Password Manager or send it to yourself). If the browser forgets you or you change phones, tap <B>Used Petal before?</B> on the first screen and type the code.</>,
+          <>You can also save a backup file and keep it in Drive or WhatsApp.</>,
           <><B>Delete everything</B> removes all your data from this phone. Petal asks before it deletes.</>,
         ]}
       />

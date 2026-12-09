@@ -4,7 +4,7 @@ import ClientOnly from "@/components/ClientOnly";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { Chip } from "@/components/ui";
-import RestoreBackup from "@/components/RestoreBackup";
+import { RestoreChooser } from "@/components/SafeCopy";
 import { BackIcon, LockIcon } from "@/components/Icons";
 import type { Profile } from "@/lib/data";
 import type { FoodStyle, Nutrient } from "@/lib/kb";
@@ -197,7 +197,7 @@ function Welcome() {
         <button type="button" onClick={go} className="min-h-13 w-full rounded-2xl bg-ink py-3.5 text-[16px] font-semibold text-paper">
           Let&apos;s start
         </button>
-        <RestoreBackup label="Used Petal before? Restore a backup" className="mt-2 min-h-12 w-full text-[14.5px] text-ink-2" />
+        <RestoreChooser label="Used Petal before? Get your data back" className="mt-2 min-h-12 w-full text-[14.5px] text-ink-2" />
       </div>
     );
 

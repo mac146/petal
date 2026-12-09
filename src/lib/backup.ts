@@ -5,6 +5,8 @@ import { dayKey } from "./store";
 /** Everything Petal keeps lives in localStorage under this prefix. */
 const PREFIX = "petal.";
 export const LAST_BACKUP_KEY = "petal.lastBackup";
+/** The Petal code is never put in a backup file or the safe copy, and restoring keeps it. */
+const SYNC_KEY = "petal.sync";
 
 export type Backup = { app: "petal"; version: 1; savedAt: string; data: Record<string, unknown> };
 export type BackupSummary = { savedAt: string; name: string; mealDays: number; reports: number; logDays: number };
@@ -12,7 +14,7 @@ export type BackupSummary = { savedAt: string; name: string; mealDays: number; r
 export function makeBackup(): Backup {
   const data: Record<string, unknown> = {};
   for (const k of Object.keys(localStorage)) {
-    if (!k.startsWith(PREFIX) || k === LAST_BACKUP_KEY) continue;
+    if (!k.startsWith(PREFIX) || k === LAST_BACKUP_KEY || k === SYNC_KEY) continue;
     try {
       data[k] = JSON.parse(localStorage.getItem(k) ?? "null");
     } catch {
@@ -36,7 +38,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
   if (!b || b.app !== "petal" || b.version !== 1 || !b.data || typeof b.data !== "object") {
     throw new Error("That file isn't a Petal backup.");
   }
-  const data = Object.fromEntries(Object.entries(b.data).filter(([k]) => k.startsWith(PREFIX)));
+  const data = Object.fromEntries(Object.entries(b.data).filter(([k]) => k.startsWith(PREFIX) && k !== SYNC_KEY));
   const profile = data["petal.profile"] as { name?: string } | undefined;
   const reports = data["petal.reports"];
   return {
@@ -53,7 +55,7 @@ export function parseBackup(text: string): { backup: Backup; summary: BackupSumm
 
 /** Replace everything on this phone with the backup. */
 export function restoreBackup(backup: Backup) {
-  for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX)) localStorage.removeItem(k);
+  for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX) && k !== SYNC_KEY) localStorage.removeItem(k);
   for (const [k, v] of Object.entries(backup.data)) localStorage.setItem(k, JSON.stringify(v));
 }
 

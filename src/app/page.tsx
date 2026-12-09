@@ -16,6 +16,9 @@ import { LOGS_KEY, type DayLog } from "@/lib/logs";
 import { currentReport, REPORTS_KEY, reportFocus, type SavedReport } from "@/lib/reports";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
 import { NUMBER_WORDS } from "@/lib/reflect";
+import { LAST_BACKUP_KEY } from "@/lib/backup";
+import { SYNC_KEY, type SyncState } from "@/lib/sync";
+import { useSafeCopyAvailable } from "@/components/SafeCopy";
 
 const EATING: { id: Eating; label: string }[] = [
   { id: "enough", label: "Enough" },
@@ -32,6 +35,10 @@ function TodayPage() {
   const [mealOff] = useStored<string[]>(MEAL_OFF_KEY, []);
   const [discreet] = useStored<boolean>("petal.discreet", false);
   const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const [sync] = useStored<SyncState | null>(SYNC_KEY, null);
+  const [lastBackup] = useStored<string | null>(LAST_BACKUP_KEY, null);
+  const [safeSnooze, setSafeSnooze] = useStored<string | null>("petal.safeSnooze", null);
+  const cloud = useSafeCopyAvailable();
   const [logs] = useStored<Record<string, DayLog>>(LOGS_KEY, {});
   const [meals, setMeals] = useStored<Record<string, DayMeals>>(MEALS_KEY, {});
   const [feel, setFeel] = useStored<Record<string, Eating>>(FEEL_KEY, {});
@@ -105,6 +112,11 @@ function TodayPage() {
   const cares = MEALS.map((m) => todayMeals[m.id]?.care).filter(Boolean) as NonNullable<Meal["care"]>[];
   const todayFeel = feel[today];
   const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today) : null;
+  const weekAgo = new Date(now);
+  weekAgo.setDate(weekAgo.getDate() - 7);
+  const recentFile = Boolean(lastBackup && new Date(lastBackup) > weekAgo);
+  const snoozed = Boolean(safeSnooze && new Date(safeSnooze) > weekAgo);
+  const askToKeepSafe = !sync && !recentFile && !snoozed;
 
 
   return (
@@ -143,6 +155,26 @@ function TodayPage() {
               Show me how <ArrowIcon width={16} height={16} />
             </Link>
             <button type="button" onClick={() => setGuideSeen(true)} className="min-h-11 px-3 text-[14.5px] text-ink-2">
+              Not now
+            </button>
+          </div>
+        </Card>
+      )}
+
+      {/* Keep data safe: Petal lives in this browser only until a safe copy or backup exists */}
+      {askToKeepSafe && (
+        <Card className="!border-transparent !bg-petal-soft/70">
+          <p className="font-display text-[19px] leading-snug">Don&apos;t lose your Petal</p>
+          <p className="mt-1 text-[14.5px] leading-relaxed text-ink-2">
+            {cloud
+              ? "Everything is saved only in this browser. Turn on safe copy so a cleared browser or a new phone can't wipe it."
+              : "Everything is saved only in this browser. Save a backup file so a cleared browser or a new phone can't wipe it."}
+          </p>
+          <div className="mt-3 flex items-center gap-2">
+            <Link href="/me#safe-copy" className="flex min-h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-[14.5px] font-medium text-paper">
+              Keep it safe <ArrowIcon width={16} height={16} />
+            </Link>
+            <button type="button" onClick={() => setSafeSnooze(now.toISOString())} className="min-h-11 px-3 text-[14.5px] text-ink-2">
               Not now
             </button>
           </div>

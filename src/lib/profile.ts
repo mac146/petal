@@ -1,6 +1,7 @@
 "use client";
 
 import type { Profile } from "./data";
+import { clearMirror } from "./mirror";
 import { useStored } from "./store";
 
 export const PROFILE_KEY = "petal.profile";
@@ -45,6 +46,7 @@ export function readProfile(): Profile {
 }
 
 /** Every key Petal stores on this phone starts with this. */
-export function deleteEverything() {
+export async function deleteEverything() {
   for (const k of Object.keys(localStorage)) if (k.startsWith("petal.")) localStorage.removeItem(k);
+  await clearMirror();
 }
