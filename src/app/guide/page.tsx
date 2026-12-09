@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Card, Eyebrow, PageTitle } from "@/components/ui";
-import { BackIcon, ChatIcon, JournalIcon, LeafIcon, PersonIcon, ReportIcon, SunIcon } from "@/components/Icons";
+import { BackIcon, CalendarIcon, ChatIcon, JournalIcon, LeafIcon, PersonIcon, ReportIcon, SunIcon } from "@/components/Icons";
 
 export const metadata = { title: "How to use Petal" };
 
@@ -124,6 +124,20 @@ export default function GuidePage() {
         steps={[
           <>Note how you feel: tired, dizzy, low or anything else.</>,
           <>Over time this helps you, and your doctor, see patterns.</>,
+        ]}
+      />
+
+      <Section
+        icon={<CalendarIcon width={20} height={20} />}
+        title="Cycle"
+        when="For women who turn it on, on period days"
+        steps={[
+          <>Cycle tracking is offered to women only. Turn it on during setup, or later in <B>Me</B>.</>,
+          <>When your period starts, open the cycle card on Today and tap <B>My period started today</B>.</>,
+          <>Tap any past day in the calendar to mark it as a period day and add flow and pain.</>,
+          <>Pain is a scale from 0 (none) to 10 (worst you can imagine). If it is often 8 or more, please see a gynaecologist.</>,
+          <>Petal shows which phase you are in and food that can help. After two periods it learns your own cycle length.</>,
+          <>Expected dates are estimates. They can&apos;t be used for birth control.</>,
         ]}
       />
 

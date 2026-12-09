@@ -11,6 +11,8 @@ import { FEEL_KEY, MEALS, MEALS_KEY, alreadyHad, coveredToday, currentMeal, eate
 import { planFor } from "@/lib/data";
 import { allReminders, fmtTime, MEAL_OFF_KEY, nextReminder, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 import { useProfile } from "@/lib/profile";
+import { canTrackCycle, cycleInfo, PHASE_COLOR, PHASES } from "@/lib/cycle";
+import { LOGS_KEY, type DayLog } from "@/lib/logs";
 import { currentReport, REPORTS_KEY, reportFocus, type SavedReport } from "@/lib/reports";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
 import { NUMBER_WORDS } from "@/lib/reflect";
@@ -29,6 +31,8 @@ function TodayPage() {
   const [customReminders] = useStored<Reminder[]>(REMINDERS_KEY, []);
   const [mealOff] = useStored<string[]>(MEAL_OFF_KEY, []);
   const [discreet] = useStored<boolean>("petal.discreet", false);
+  const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const [logs] = useStored<Record<string, DayLog>>(LOGS_KEY, {});
   const [meals, setMeals] = useStored<Record<string, DayMeals>>(MEALS_KEY, {});
   const [feel, setFeel] = useStored<Record<string, Eating>>(FEEL_KEY, {});
   const [oldCheckins] = useStored<Record<string, unknown>>("petal.checkins", {});
@@ -100,6 +104,7 @@ function TodayPage() {
   const reflection = reflectDay(todayMeals, focus, profile.foodStyle, nextMeal);
   const cares = MEALS.map((m) => todayMeals[m.id]?.care).filter(Boolean) as NonNullable<Meal["care"]>[];
   const todayFeel = feel[today];
+  const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today) : null;
 
 
   return (
@@ -206,6 +211,32 @@ function TodayPage() {
             </p>
           )}
         </Card>
+      )}
+
+      {/* Cycle, for women who track it */}
+      {cycle && (
+        <Link href="/cycle" className="flex items-center gap-3 rounded-card border border-line bg-card px-4 py-3.5">
+          <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full font-display text-[15px] ${cycle.phase ? PHASE_COLOR[cycle.phase] : "bg-petal-soft text-[#8f3f2b]"}`}>
+            {discreet ? "·" : (cycle.cycleDay ?? "·")}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[14.5px] font-medium">
+              {discreet ? "Your calendar" : cycle.phase ? `Day ${cycle.cycleDay} · ${PHASES[cycle.phase].name}` : "Track your cycle"}
+            </span>
+            <span className="block truncate text-[13.5px] text-ink-2">
+              {discreet
+                ? "Tap to open."
+                : !cycle.phase
+                ? "Mark your last period to see your phases."
+                : cycle.phase === "late"
+                  ? "Your period may be on its way."
+                  : cycle.phase === "period"
+                    ? "Go gently today. Tap to log flow and pain."
+                    : `Next period in about ${cycle.daysUntilNext} ${cycle.daysUntilNext === 1 ? "day" : "days"}.`}
+            </span>
+          </span>
+          <ArrowIcon width={18} height={18} className="shrink-0 text-ink-3" />
+        </Link>
       )}
 
       {/* One small thing */}

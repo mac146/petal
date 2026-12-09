@@ -4,12 +4,17 @@ import ClientOnly from "@/components/ClientOnly";
 import { Card, Chip, Eyebrow, PageTitle } from "@/components/ui";
 import { useProfile } from "@/lib/profile";
 import { dayKey, useStored } from "@/lib/store";
-import { ENERGY, FEEL, FLOW, LOGS_KEY, PAIN, SLEEP, type DayLog } from "@/lib/logs";
+import { ENERGY, FEEL, LOGS_KEY, SLEEP, type DayLog } from "@/lib/logs";
+import Link from "next/link";
+import PeriodDay from "@/components/PeriodDay";
+import { ArrowIcon } from "@/components/Icons";
+import { canTrackCycle } from "@/lib/cycle";
 
 function LogPage() {
   const [logs, setLogs] = useStored<Record<string, DayLog>>(LOGS_KEY, {});
   const [profile] = useProfile();
-  const [cycleOn] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const cycleOn = canTrackCycle(profile) && cycleSetting;
   const today = dayKey();
   const saved = logs[today];
   const log: DayLog = saved ?? { feel: [] };
@@ -78,38 +83,15 @@ function LogPage() {
 
       {cycleOn && (
         <Card>
-          <Eyebrow>Cycle</Eyebrow>
-          <div className="mt-3 flex items-center justify-between">
-            <p className="text-[16px] font-medium">Period today?</p>
-            <div className="flex gap-2">
-              <Chip tone="petal" selected={log.period === true} onClick={() => set({ period: true })}>
-                Yes
-              </Chip>
-              <Chip tone="petal" selected={log.period === false} onClick={() => set({ period: false, flow: undefined, pain: undefined })}>
-                No
-              </Chip>
-            </div>
+          <div className="flex items-center justify-between">
+            <Eyebrow>Cycle</Eyebrow>
+            <Link href="/cycle" className="flex min-h-11 items-center gap-1 text-[14px] font-medium text-marigold-deep">
+              Calendar <ArrowIcon width={16} height={16} />
+            </Link>
           </div>
-          {log.period && (
-            <div className="animate-rise">
-              <p className="mt-5 text-[14px] font-medium text-ink-2">Flow</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {FLOW.map((v) => (
-                  <Chip key={v} tone="petal" selected={log.flow === v} onClick={() => pick("flow", v)}>
-                    {v}
-                  </Chip>
-                ))}
-              </div>
-              <p className="mt-4 text-[14px] font-medium text-ink-2">Pain</p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {PAIN.map((v) => (
-                  <Chip key={v} tone="petal" selected={log.pain === v} onClick={() => pick("pain", v)}>
-                    {v}
-                  </Chip>
-                ))}
-              </div>
-            </div>
-          )}
+          <div className="mt-2">
+            <PeriodDay log={log} onChange={set} />
+          </div>
           <div className="mt-5 grid grid-cols-14 gap-1" aria-label="Last 28 days">
             {days.map((d) => {
               const l = d.key === today ? log : logs[d.key];

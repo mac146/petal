@@ -1,8 +1,8 @@
 // Petal's service worker: lets the app open and work without internet.
 // Pages: network first, cached copy when offline. Built files: cached once (their names change each release).
 // Petal's own API (Ask, reading meals and reports) always needs the network and is never cached.
-const CACHE = "petal-v3";
-const PAGES = ["/", "/plan", "/reports", "/log", "/me", "/ask", "/guide", "/welcome", "/summary"];
+const CACHE = "petal-v4";
+const PAGES = ["/", "/plan", "/reports", "/log", "/me", "/ask", "/guide", "/welcome", "/summary", "/cycle"];
 const FILES = ["/manifest.webmanifest", "/icon.svg"];
 
 /** Save every screen and the built files each one needs, so any screen opens offline. */

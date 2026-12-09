@@ -9,6 +9,7 @@ import { currentReport, REPORTS_KEY, status, type SavedReport } from "@/lib/repo
 import { MEALS, MEALS_KEY, FEEL_KEY, type DayMeals, type Eating } from "@/lib/meals";
 import { dayKey, useStored } from "@/lib/store";
 import type { DayLog } from "@/lib/logs";
+import { addDays, canTrackCycle, cycleInfo, painLevel } from "@/lib/cycle";
 
 
 const STYLE: Record<string, string> = { veg: "Vegetarian", egg: "Vegetarian + egg", nonveg: "Non-vegetarian", jain: "Jain", vegan: "Vegan" };
@@ -54,7 +55,7 @@ function SummaryPage() {
     for (const f of [...l.feel, ...(l.notes ?? [])]) counts.set(f, (counts.get(f) ?? 0) + 1);
     if (l.energy === "Tired") counts.set("Tired", (counts.get("Tired") ?? 0) + 1);
     if (l.sleep && l.sleep !== "Slept well") counts.set(`Sleep: ${l.sleep.toLowerCase()}`, (counts.get(`Sleep: ${l.sleep.toLowerCase()}`) ?? 0) + 1);
-    if (l.pain === "Strong") counts.set("Strong period pain", (counts.get("Strong period pain") ?? 0) + 1);
+    if ((painLevel(l) ?? 0) >= 7) counts.set("Severe period pain (7+ of 10)", (counts.get("Severe period pain (7+ of 10)") ?? 0) + 1);
     if (l.flow === "Heavy") counts.set("Heavy flow", (counts.get("Heavy flow") ?? 0) + 1);
   }
   const symptoms = [...counts.entries()].filter(([k]) => !["Calm", "Happy"].includes(k)).sort((a, b) => b[1] - a[1]);
@@ -63,6 +64,16 @@ function SummaryPage() {
   const mealDays = days14.filter((k) => Object.keys(meals[k] ?? {}).length);
   const skipped = MEALS.map((m) => ({ label: m.label, n: days14.filter((k) => meals[k]?.[m.id]?.skipped).length })).filter((x) => x.n > 0);
   const hardDays = days14.filter((k) => feel[k] === "hard" || feel[k] === "less").length;
+
+  const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const today = dayKey();
+  const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today) : null;
+  const since90 = addDays(today, -90);
+  const periodDays90 = Object.keys(logs).filter((k) => k >= since90 && k <= today && logs[k]?.period);
+  const pains = periodDays90.map((k) => painLevel(logs[k])).filter((n): n is number => typeof n === "number");
+  const topPain = pains.length ? Math.max(...pains) : undefined;
+  const severeDays = pains.filter((n) => n >= 7).length;
+  const heavyDays = periodDays90.filter((k) => logs[k]?.flow === "Heavy").length;
 
   return (
     <div className="animate-rise space-y-5 pb-10 print:pb-0">
@@ -151,6 +162,22 @@ function SummaryPage() {
           </>
         )}
       </Block>
+
+      {cycle && cycle.lastStart && (
+        <Block title="Periods · last 3 months">
+          <p>Last period started: {fmtDate(cycle.lastStart)}</p>
+          <p>
+            Usual cycle: {cycle.personal ? `about ${cycle.avgCycle} days` : "not enough periods logged yet"} · usual period: about {days(cycle.avgPeriod)}
+          </p>
+          {topPain !== undefined && (
+            <p>
+              Highest pain logged: {topPain} of 10{severeDays > 0 ? `, 7 or more on ${days(severeDays)}` : ""}
+            </p>
+          )}
+          {heavyDays > 0 && <p>Heavy flow on {days(heavyDays)}.</p>}
+          <p className="mt-1 text-[13px] text-ink-3">Dates as logged by {profile.name}.</p>
+        </Block>
+      )}
 
       <Block title="Medicines">
         <p>{profile.medicines.length ? profile.medicines.map((m) => `${m.name} (${m.when})`).join(", ") : "None recorded in Petal."}</p>

@@ -10,10 +10,18 @@ import { ArrowIcon, LockIcon } from "@/components/Icons";
 import type { Profile } from "@/lib/data";
 import type { FoodStyle } from "@/lib/kb";
 import { deleteEverything, useProfile } from "@/lib/profile";
+import { canTrackCycle } from "@/lib/cycle";
 import { useStored } from "@/lib/store";
 import RestoreBackup from "@/components/RestoreBackup";
 import { fmtWhen, LAST_BACKUP_KEY, saveBackup } from "@/lib/backup";
 import { fmtTime, MEAL_OFF_KEY, mealReminders, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
+
+const GENDERS: { id: NonNullable<Profile["gender"]>; label: string }[] = [
+  { id: "woman", label: "Woman" },
+  { id: "man", label: "Man" },
+  { id: "nonbinary", label: "Non-binary" },
+  { id: "unsaid", label: "Prefer not to say" },
+];
 
 const STYLE_LABEL: Record<FoodStyle, string> = {
   veg: "Vegetarian",
@@ -118,9 +126,11 @@ function MePage() {
           <Row label="Discreet reminder wording">
             <Toggle on={discreet} onChange={setDiscreet} label="Discreet wording" />
           </Row>
-          <Row label="Cycle tracking">
-            <Toggle on={cycleOn} onChange={setCycleOn} label="Cycle tracking" />
-          </Row>
+          {canTrackCycle(profile) && (
+            <Row label="Cycle tracking">
+              <Toggle on={cycleOn} onChange={setCycleOn} label="Cycle tracking" />
+            </Row>
+          )}
           <div className="py-3">
             <div className="flex items-center justify-between">
               <span className="text-[15px]">Gentle mode</span>
@@ -347,6 +357,7 @@ function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: 
   const [allergies, setAllergies] = useState(profile.allergies.join(", "));
   const [dislikes, setDislikes] = useState(profile.dislikes.join(", "));
   const [concerns, setConcerns] = useState(profile.concerns.join(", "));
+  const [gender, setGender] = useState<Profile["gender"]>(profile.gender);
   const ageNum = Number(age);
   const valid = name.trim().length > 0 && (age === "" || (ageNum >= 10 && ageNum <= 100));
 
@@ -370,6 +381,17 @@ function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: 
         <TextField id="usual" label="Foods you usually eat" hint="e.g. roti, rice, dal, sabzi, dosa" value={usual} onChange={setUsual} />
         <TextField id="allergies" label="Allergies" hint="Leave empty if none" value={allergies} onChange={setAllergies} />
         <TextField id="dislikes" label="Never suggest" hint="Foods you don't want to see, e.g. karela" value={dislikes} onChange={setDislikes} />
+        <div>
+          <p className="text-[14px] font-medium">Which fits you best?</p>
+          <p className="text-[12.5px] text-ink-3">Optional. Petal offers period tracking to women.</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {GENDERS.map((g) => (
+              <Chip key={g.id} selected={gender === g.id} onClick={() => setGender(gender === g.id ? undefined : g.id)}>
+                {g.label}
+              </Chip>
+            ))}
+          </div>
+        </div>
         <TextField id="concerns" label="What you'd like help with" hint="e.g. low iron, periods, cholesterol" value={concerns} onChange={setConcerns} />
         {!valid && <p className="text-[13px] text-[#a2412c]">Add your name. Age is optional, between 10 and 100.</p>}
         <button
@@ -385,6 +407,8 @@ function DetailsSheet({ profile, onSave, onClose }: { profile: Profile; onSave: 
               allergies: split(allergies),
               dislikes: split(dislikes),
               concerns: split(concerns),
+              gender,
+              cycleTracking: gender === "woman" ? profile.cycleTracking : false,
             })
           }
           className="min-h-12 w-full rounded-2xl bg-ink text-[15.5px] font-semibold text-paper disabled:bg-line disabled:text-ink-3"

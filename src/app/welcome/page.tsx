@@ -142,7 +142,7 @@ function Welcome() {
   const go = () => setStep((s) => s + 1);
   const ageNum = Number(age);
   const ageOk = age === "" || (ageNum >= 10 && ageNum <= 100);
-  const asksCycle = gender !== undefined && gender !== "man";
+  const asksCycle = gender === "woman";
   const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
   function finish(to: string) {
@@ -159,9 +159,9 @@ function Welcome() {
       concerns: chosen.map((h) => h.concern),
       focus: [...new Set(chosen.flatMap((h) => h.focus))],
       routine,
-      cycleTracking: Boolean(cycle),
+      cycleTracking: asksCycle && Boolean(cycle),
     });
-    setCycle(Boolean(cycle));
+    setCycle(asksCycle && Boolean(cycle));
     router.replace(to);
   }
 
@@ -210,7 +210,7 @@ function Welcome() {
       <Screen
         step={2}
         title={`Nice to meet you, ${name.trim()}. Which fits you best?`}
-        sub="Optional. It only decides whether Petal offers period tracking."
+        sub="Optional. Petal offers period tracking to women."
         onBack={back}
         skip={() => {
           setGender(undefined);
@@ -285,7 +285,7 @@ function Welcome() {
     return (
       <Screen step={5} title="What would you like help with?" sub="Pick any. Adding a blood report later makes this more personal." onBack={back} next={go} skip={() => { setHelp([]); go(); }}>
         <div className="flex flex-wrap gap-2">
-          {HELP.filter((h) => !h.forWomen || gender !== "man").map((h) => (
+          {HELP.filter((h) => !h.forWomen || gender === "woman").map((h) => (
             <Chip key={h.label} selected={help.includes(h.label)} onClick={() => setHelp(toggle(help, h.label))}>
               {h.label}
             </Chip>

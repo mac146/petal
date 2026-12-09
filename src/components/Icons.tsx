@@ -100,3 +100,10 @@ export const LockIcon = (p: P) => (
     <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
   </svg>
 );
+
+export const CalendarIcon = (p: P) => (
+  <svg {...base(p)}>
+    <rect x="4" y="5.5" width="16" height="14.5" rx="2.5" />
+    <path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" />
+  </svg>
+);

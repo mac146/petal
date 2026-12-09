@@ -6,7 +6,10 @@ export type DayLog = {
   sleep?: string;
   period?: boolean;
   flow?: string;
+  /** Old word scale (None/Mild/Strong); new logs use painLevel. */
   pain?: string;
+  /** Period pain, 0 (none) to 10 (worst). */
+  painLevel?: number;
   /** Anything else the person mentioned, e.g. through Ask. */
   notes?: string[];
 };
