@@ -9,7 +9,7 @@ import { BackIcon, LockIcon } from "@/components/Icons";
 import type { Profile } from "@/lib/data";
 import type { FoodStyle, Nutrient } from "@/lib/kb";
 import { BLANK, useProfile } from "@/lib/profile";
-import { useStored } from "@/lib/store";
+import { inAppBrowser, useMounted, useStored } from "@/lib/store";
 
 type Gender = NonNullable<Profile["gender"]>;
 
@@ -143,6 +143,7 @@ function Welcome() {
   const ageNum = Number(age);
   const ageOk = age === "" || (ageNum >= 10 && ageNum <= 100);
   const asksCycle = gender === "woman";
+  const mounted = useMounted();
   const toggle = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x]);
 
   function finish(to: string) {
@@ -187,10 +188,16 @@ function Welcome() {
             </li>
           </ul>
         </div>
+        {mounted && inAppBrowser() && (
+          <p className="mb-3 rounded-2xl bg-marigold-soft/60 px-4 py-3 text-[14px] leading-relaxed">
+            You&apos;ve opened Petal inside another app. It may forget you here. Tap the menu (⋮) and choose <b>Open in Chrome</b>, then add
+            Petal to your home screen.
+          </p>
+        )}
         <button type="button" onClick={go} className="min-h-13 w-full rounded-2xl bg-ink py-3.5 text-[16px] font-semibold text-paper">
           Let&apos;s start
         </button>
-        <RestoreBackup label="Moving from another phone? Restore a backup" className="mt-2 min-h-12 w-full text-[14.5px] text-ink-2" />
+        <RestoreBackup label="Used Petal before? Restore a backup" className="mt-2 min-h-12 w-full text-[14.5px] text-ink-2" />
       </div>
     );
 

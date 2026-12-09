@@ -95,3 +95,8 @@ export function writeStored<T>(key: string, update: (current: T | null) => T) {
 export function notifyStored() {
   listeners.forEach((l) => l());
 }
+
+/** Browsers built into other apps (Instagram, Facebook, Android web views) often lose saved data. */
+export function inAppBrowser() {
+  return /FBAN|FBAV|Instagram|Line\/|Snapchat|; wv\)/i.test(navigator.userAgent);
+}
