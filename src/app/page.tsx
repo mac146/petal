@@ -7,11 +7,12 @@ import WeekFlower, { WeekDots } from "@/components/WeekFlower";
 import { Card, Chip, Eyebrow, SourceTag } from "@/components/ui";
 import { ArrowIcon, BellIcon, ChatIcon } from "@/components/Icons";
 import MealsCard from "@/components/MealsCard";
-import { FEEL_KEY, MEALS, MEALS_KEY, alreadyHad, coveredToday, currentMeal, eatenToday, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
+import { FEEL_KEY, MEALS, MEALS_KEY, alreadyHad, coveredToday, currentMeal, eatenToday, nextMealToLog, reflectDay, type DayMeals, type Eating, type Meal, type MealId } from "@/lib/meals";
 import { planFor } from "@/lib/data";
 import { allReminders, fmtTime, MEAL_OFF_KEY, nextReminder, REMINDERS_KEY, type Reminder } from "@/lib/reminders";
 import { useProfile } from "@/lib/profile";
-import { canTrackCycle, cycleInfo, PHASE_COLOR, PHASES } from "@/lib/cycle";
+import { canTrackCycle, CYCLE_SETTINGS_KEY, cycleInfo, PHASE_COLOR, PHASES, type CycleSettings } from "@/lib/cycle";
+import { cycleAdvice, mealWord } from "@/lib/cycle-advice";
 import { LOGS_KEY, type DayLog } from "@/lib/logs";
 import { currentReport, REPORTS_KEY, reportFocus, type SavedReport } from "@/lib/reports";
 import { dayKey, useStored, weekIndex, weekKeys } from "@/lib/store";
@@ -35,6 +36,7 @@ function TodayPage() {
   const [mealOff] = useStored<string[]>(MEAL_OFF_KEY, []);
   const [discreet] = useStored<boolean>("petal.discreet", false);
   const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const [cycleSettings] = useStored<CycleSettings>(CYCLE_SETTINGS_KEY, {});
   const [sync] = useStored<SyncState | null>(SYNC_KEY, null);
   const [lastBackup] = useStored<string | null>(LAST_BACKUP_KEY, null);
   const [safeSnooze, setSafeSnooze] = useStored<string | null>("petal.safeSnooze", null);
@@ -89,11 +91,7 @@ function TodayPage() {
   const hm = `${String(hour).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const next = nextReminder(allReminders(profile, customReminders, mealOff, discreet), hm);
   const current = currentMeal(profile.routine, hm);
-  // The meal it's time for if not logged yet, else the next one not logged; null once the day is done.
-  const currentIdx = MEALS.findIndex((m) => m.id === current);
-  const nextMeal: MealId | null = !todayMeals[current]
-    ? current
-    : (MEALS.find((m, i) => i > currentIdx && !todayMeals[m.id])?.id ?? null);
+  const nextMeal = nextMealToLog(profile.routine, hm, todayMeals);
   const mine = currentReport(reports);
   const focus = [...new Set([...(mine.sample ? [] : reportFocus(mine.results)), ...profile.focus])];
 
@@ -111,7 +109,19 @@ function TodayPage() {
   const reflection = reflectDay(todayMeals, focus, profile.foodStyle, nextMeal);
   const cares = MEALS.map((m) => todayMeals[m.id]?.care).filter(Boolean) as NonNullable<Meal["care"]>[];
   const todayFeel = feel[today];
-  const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today) : null;
+  const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today, cycleSettings) : null;
+  const cycleTip = cycle
+    ? cycleAdvice({
+        info: cycle,
+        logs,
+        today,
+        style: profile.foodStyle,
+        focus,
+        eaten,
+        nextMeal,
+        avoid: [...profile.dislikes, ...profile.allergies],
+      })?.foods[0]
+    : undefined;
   const weekAgo = new Date(now);
   weekAgo.setDate(weekAgo.getDate() - 7);
   const recentFile = Boolean(lastBackup && new Date(lastBackup) > weekAgo);
@@ -253,18 +263,26 @@ function TodayPage() {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[14.5px] font-medium">
-              {discreet ? "Your calendar" : cycle.phase ? `Day ${cycle.cycleDay} · ${PHASES[cycle.phase].name}` : "Track your cycle"}
+              {discreet
+                ? "Your calendar"
+                : cycle.phase && (cycle.cycleDay ?? 0) <= 60
+                  ? `Day ${cycle.cycleDay} · ${PHASES[cycle.phase].name}`
+                  : cycle.phase
+                    ? PHASES[cycle.phase].name
+                    : "Track your cycle"}
             </span>
             <span className="block truncate text-[13.5px] text-ink-2">
               {discreet
                 ? "Tap to open."
                 : !cycle.phase
                 ? "Mark your last period to see your phases."
-                : cycle.phase === "late"
-                  ? "Your period may be on its way."
-                  : cycle.phase === "period"
-                    ? "Go gently today. Tap to log flow and pain."
-                    : `Next period in about ${cycle.daysUntilNext} ${cycle.daysUntilNext === 1 ? "day" : "days"}.`}
+                : cycleTip
+                  ? `For ${mealWord(cycleTip.meal)}: ${cycleTip.text.charAt(0).toLowerCase()}${cycleTip.text.slice(1)}`
+                  : cycle.phase === "late" || cycle.phase === "due"
+                    ? "Your period could come any day."
+                    : cycle.phase === "period"
+                      ? "Go gently today. Tap to log flow and pain."
+                      : `Next period in about ${cycle.daysUntilNext} ${cycle.daysUntilNext === 1 ? "day" : "days"}.`}
             </span>
           </span>
           <ArrowIcon width={18} height={18} className="shrink-0 text-ink-3" />

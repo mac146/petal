@@ -66,6 +66,12 @@ export function currentMeal(routine: Record<string, string>, hm: string): MealId
   for (const m of MEALS) if (hm >= shift(routine[m.routine], -60)) cur = m.id;
   return cur;
 }
+/** The meal it's time for if not logged yet, else the next one not logged; null once the day is done. */
+export function nextMealToLog(routine: Record<string, string>, hm: string, day: DayMeals): MealId | null {
+  const current = currentMeal(routine, hm);
+  const idx = MEALS.findIndex((m) => m.id === current);
+  return !day[current] ? current : (MEALS.find((m, i) => i > idx && !day[m.id])?.id ?? null);
+}
 const shift = (t: string, mins: number) => {
   const [h, m] = t.split(":").map(Number);
   const v = Math.max(0, h * 60 + m + mins);

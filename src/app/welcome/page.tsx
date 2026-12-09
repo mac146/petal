@@ -9,7 +9,9 @@ import { BackIcon, LockIcon } from "@/components/Icons";
 import type { Profile } from "@/lib/data";
 import type { FoodStyle, Nutrient } from "@/lib/kb";
 import { BLANK, useProfile } from "@/lib/profile";
-import { inAppBrowser, useMounted, useStored } from "@/lib/store";
+import { dayKey, inAppBrowser, useMounted, useStored } from "@/lib/store";
+import { addDays, CYCLE_SETTINGS_KEY, type CycleSettings } from "@/lib/cycle";
+import { LOGS_KEY, type DayLog } from "@/lib/logs";
 
 type Gender = NonNullable<Profile["gender"]>;
 
@@ -18,6 +20,15 @@ const GENDERS: { id: Gender; label: string }[] = [
   { id: "man", label: "Man" },
   { id: "nonbinary", label: "Non-binary" },
   { id: "unsaid", label: "Prefer not to say" },
+];
+
+const CYCLE_LENGTHS: { label: string; settings: CycleSettings }[] = [
+  { label: "Shorter, 21–25 days", settings: { usualCycle: 24 } },
+  { label: "About 28 days", settings: { usualCycle: 28 } },
+  { label: "Longer, 31–35 days", settings: { usualCycle: 33 } },
+  { label: "More than 35 days", settings: { usualCycle: 40, irregular: true } },
+  { label: "It changes a lot", settings: { irregular: true } },
+  { label: "Not sure", settings: {} },
 ];
 
 const STYLES: { id: FoodStyle; label: string; hint: string }[] = [
@@ -131,6 +142,10 @@ function Welcome() {
   const [age, setAge] = useState("");
   const [gender, setGender] = useState<Gender | undefined>();
   const [cycle, setCycleChoice] = useState<boolean | undefined>();
+  const [cycleLen, setCycleLen] = useState<string | undefined>();
+  const [lastPeriod, setLastPeriod] = useState("");
+  const [, setCycleSettings] = useStored<CycleSettings>(CYCLE_SETTINGS_KEY, {});
+  const [, setLogs] = useStored<Record<string, DayLog>>(LOGS_KEY, {});
   const [style, setStyle] = useState<FoodStyle | undefined>();
   const [foods, setFoods] = useState<string[]>([]);
   const [allergies, setAllergies] = useState("");
@@ -163,6 +178,19 @@ function Welcome() {
       cycleTracking: asksCycle && Boolean(cycle),
     });
     setCycle(asksCycle && Boolean(cycle));
+    if (asksCycle && cycle) {
+      const len = CYCLE_LENGTHS.find((c) => c.label === cycleLen);
+      if (len) setCycleSettings(len.settings);
+      if (lastPeriod && lastPeriod <= dayKey()) {
+        // Mark the usual number of period days from the start she gave, up to today.
+        const logs: Record<string, DayLog> = {};
+        for (let d = 0; d < 5; d++) {
+          const k = addDays(lastPeriod, d);
+          if (k <= dayKey()) logs[k] = { feel: [], period: true };
+        }
+        setLogs(logs);
+      }
+    }
     router.replace(to);
   }
 
@@ -246,6 +274,31 @@ function Welcome() {
                 No
               </Chip>
             </div>
+            {cycle && (
+              <div className="animate-rise">
+                <p className="mt-6 text-[15px] font-medium">How long is your cycle usually?</p>
+                <p className="text-[13px] text-ink-3">From the first day of one period to the next. Every body is different.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {CYCLE_LENGTHS.map((c) => (
+                    <Chip key={c.label} tone="leaf" selected={cycleLen === c.label} onClick={() => setCycleLen(c.label)}>
+                      {c.label}
+                    </Chip>
+                  ))}
+                </div>
+                <label htmlFor="last-period" className="mt-6 block text-[15px] font-medium">
+                  When did your last period start? <span className="font-normal text-ink-3">(optional)</span>
+                </label>
+                <input
+                  id="last-period"
+                  type="date"
+                  value={lastPeriod}
+                  min={addDays(dayKey(), -90)}
+                  max={dayKey()}
+                  onChange={(e) => setLastPeriod(e.target.value)}
+                  className="mt-2 min-h-12 w-full rounded-2xl border border-line bg-card px-4 text-[16px]"
+                />
+              </div>
+            )}
           </div>
         )}
       </Screen>

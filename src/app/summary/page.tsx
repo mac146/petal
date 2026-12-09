@@ -9,7 +9,7 @@ import { currentReport, REPORTS_KEY, status, type SavedReport } from "@/lib/repo
 import { MEALS, MEALS_KEY, FEEL_KEY, type DayMeals, type Eating } from "@/lib/meals";
 import { dayKey, useStored } from "@/lib/store";
 import type { DayLog } from "@/lib/logs";
-import { addDays, canTrackCycle, cycleInfo, painLevel } from "@/lib/cycle";
+import { addDays, canTrackCycle, CYCLE_SETTINGS_KEY, cycleInfo, painLevel, type CycleSettings } from "@/lib/cycle";
 
 
 const STYLE: Record<string, string> = { veg: "Vegetarian", egg: "Vegetarian + egg", nonveg: "Non-vegetarian", jain: "Jain", vegan: "Vegan" };
@@ -66,14 +66,18 @@ function SummaryPage() {
   const hardDays = days14.filter((k) => feel[k] === "hard" || feel[k] === "less").length;
 
   const [cycleSetting] = useStored<boolean>("petal.cycle", profile.cycleTracking);
+  const [cycleSettings] = useStored<CycleSettings>(CYCLE_SETTINGS_KEY, {});
   const today = dayKey();
-  const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today) : null;
+  const cycle = canTrackCycle(profile) && cycleSetting ? cycleInfo(logs, today, cycleSettings) : null;
   const since90 = addDays(today, -90);
   const periodDays90 = Object.keys(logs).filter((k) => k >= since90 && k <= today && logs[k]?.period);
   const pains = periodDays90.map((k) => painLevel(logs[k])).filter((n): n is number => typeof n === "number");
   const topPain = pains.length ? Math.max(...pains) : undefined;
   const severeDays = pains.filter((n) => n >= 7).length;
   const heavyDays = periodDays90.filter((k) => logs[k]?.flow === "Heavy").length;
+  const signCounts = new Map<string, number>();
+  for (const k of Object.keys(logs)) if (k >= since90 && k <= today) for (const sgn of logs[k]?.cycleSigns ?? []) signCounts.set(sgn, (signCounts.get(sgn) ?? 0) + 1);
+  const signsSeen = [...signCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
 
   return (
     <div className="animate-rise space-y-5 pb-10 print:pb-0">
@@ -167,7 +171,13 @@ function SummaryPage() {
         <Block title="Periods · last 3 months">
           <p>Last period started: {fmtDate(cycle.lastStart)}</p>
           <p>
-            Usual cycle: {cycle.personal ? `about ${cycle.avgCycle} days` : "not enough periods logged yet"} · usual period: about {days(cycle.avgPeriod)}
+            Usual cycle:{" "}
+            {cycle.range
+              ? `${cycle.range[0]} to ${cycle.range[1]} days over the last ${cycle.cyclesUsed} cycles (median ${cycle.avgCycle})`
+              : cycle.personal
+                ? `about ${cycle.avgCycle} days (one cycle logged)`
+                : "not enough periods logged yet"}{" "}
+            · usual period: about {days(cycle.avgPeriod)}
           </p>
           {topPain !== undefined && (
             <p>
@@ -175,6 +185,7 @@ function SummaryPage() {
             </p>
           )}
           {heavyDays > 0 && <p>Heavy flow on {days(heavyDays)}.</p>}
+          {signsSeen.length > 0 && <p>Also logged: {signsSeen.map(([k, n]) => `${k.toLowerCase()} (${days(n)})`).join(", ")}.</p>}
           <p className="mt-1 text-[13px] text-ink-3">Dates as logged by {profile.name}.</p>
         </Block>
       )}

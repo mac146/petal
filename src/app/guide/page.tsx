@@ -134,9 +134,11 @@ export default function GuidePage() {
         steps={[
           <>Cycle tracking is offered to women only. Turn it on during setup, or later in <B>Me</B>.</>,
           <>When your period starts, open the cycle card on Today and tap <B>My period started today</B>.</>,
-          <>Tap any past day in the calendar to mark it as a period day and add flow and pain.</>,
+          <>Tap any past day in the calendar to mark it as a period day, and add flow, pain and signs like cramps, bloating or cravings.</>,
           <>Pain is a scale from 0 (none) to 10 (worst you can imagine). If it is often 8 or more, please see a gynaecologist.</>,
-          <>Petal shows which phase you are in and food that can help. After two periods it learns your own cycle length.</>,
+          <><B>Food for you today</B> changes with your phase and what you logged, fits your food style and skips what you already ate.</>,
+          <>Not every cycle is 28 days. Tell Petal your usual length under <B>Your cycle</B>. After two periods it uses your own dates and shows a likely range, wider if your cycles vary.</>,
+          <>Using ovulation tests? Log a positive one and Petal re-times your fertile window and next period from it.</>,
           <>Expected dates are estimates. They can&apos;t be used for birth control.</>,
         ]}
       />

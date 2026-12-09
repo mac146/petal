@@ -10,6 +10,8 @@ export type DayLog = {
   pain?: string;
   /** Period pain, 0 (none) to 10 (worst). */
   painLevel?: number;
+  /** Body signs around the cycle: cramps, bloating, a positive ovulation test… */
+  cycleSigns?: string[];
   /** Anything else the person mentioned, e.g. through Ask. */
   notes?: string[];
 };

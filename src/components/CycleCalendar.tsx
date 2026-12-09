@@ -8,15 +8,19 @@ import type { DayLog } from "@/lib/logs";
 type Props = {
   logs: Record<string, DayLog>;
   today: string;
-  expected: Set<string>;
+  /** Most likely period days. */
+  likely: Set<string>;
+  /** Could also be period days: the range either side. */
+  possible: Set<string>;
+  fertile: Set<string>;
   ovulation: Set<string>;
   onPick: (day: string) => void;
 };
 
 const WEEK = ["M", "T", "W", "T", "F", "S", "S"];
 
-/** A month at a time: logged period days, expected period days and the estimated ovulation day. */
-export default function CycleCalendar({ logs, today, expected, ovulation, onPick }: Props) {
+/** A month at a time: logged period days, likely and possible period days, the fertile window and ovulation. */
+export default function CycleCalendar({ logs, today, likely, possible, fertile, ovulation, onPick }: Props) {
   const [month, setMonth] = useState(today.slice(0, 7)); // "YYYY-MM"
   const [y, m] = month.split("-").map(Number);
   const first = `${month}-01`;
@@ -52,13 +56,19 @@ export default function CycleCalendar({ logs, today, expected, ovulation, onPick
           const key = addDays(first, i);
           const period = Boolean(logs[key]?.period);
           const future = key > today;
-          const isExpected = !period && expected.has(key);
+          const isLikely = !period && likely.has(key);
+          const isPossible = !period && !isLikely && possible.has(key);
+          const isFertile = !period && fertile.has(key);
           const isOv = !period && ovulation.has(key);
+          const signs = logs[key]?.cycleSigns ?? [];
           const label = [
             new Date(Date.UTC(y, m - 1, i + 1)).toLocaleDateString("en-IN", { day: "numeric", month: "long", timeZone: "UTC" }),
             period && "period",
-            isExpected && "period expected",
+            isLikely && "period likely",
+            isPossible && "period possible",
             isOv && "estimated ovulation",
+            isFertile && !isOv && "fertile window",
+            signs.length > 0 && "signs logged",
             key === today && "today",
           ]
             .filter(Boolean)
@@ -73,15 +83,20 @@ export default function CycleCalendar({ logs, today, expected, ovulation, onPick
               className={`relative grid aspect-square min-h-10 place-items-center rounded-full text-[14px] transition active:scale-95 ${
                 period
                   ? "bg-petal font-semibold text-white"
-                  : isExpected
-                    ? "border-2 border-dashed border-petal text-[#8f3f2b]"
-                    : future
+                  : isLikely
+                    ? "border-2 border-dashed border-petal bg-petal-soft/40 text-[#8f3f2b]"
+                    : isPossible
+                      ? "border border-dashed border-petal/50 text-[#8f3f2b]"
+                      : isFertile
+                        ? "bg-marigold-soft/60 text-ink"
+                        : future
                       ? "text-ink-3"
                       : "text-ink hover:bg-paper-2"
               } ${key === today ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}
             >
               {i + 1}
               {isOv && <span className="absolute bottom-1 h-1.5 w-1.5 rounded-full bg-marigold" aria-hidden />}
+              {signs.length > 0 && !isOv && <span className="absolute top-1 right-1.5 h-1 w-1 rounded-full bg-ink-3" aria-hidden />}
             </button>
           );
         })}
@@ -91,7 +106,13 @@ export default function CycleCalendar({ logs, today, expected, ovulation, onPick
           <span className="h-3 w-3 rounded-full bg-petal" /> Period
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full border-2 border-dashed border-petal" /> Expected
+          <span className="h-3 w-3 rounded-full border-2 border-dashed border-petal bg-petal-soft/40" /> Likely
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full border border-dashed border-petal/50" /> Possible
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-full bg-marigold-soft" /> Fertile window
         </span>
         <span className="flex items-center gap-1.5">
           <span className="h-1.5 w-1.5 rounded-full bg-marigold" /> Ovulation (estimate)

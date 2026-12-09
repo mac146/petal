@@ -2,10 +2,10 @@
 
 import { Chip } from "@/components/ui";
 import PainScale from "@/components/PainScale";
-import { painLevel } from "@/lib/cycle";
+import { CYCLE_SIGNS, OVULATION_TEST, painLevel } from "@/lib/cycle";
 import { FLOW, type DayLog } from "@/lib/logs";
 
-/** Period yes/no, flow and pain for one day. Used on Log (today) and the calendar (any past day). */
+/** Period yes/no, flow, pain and body signs for one day. Used on Log (today) and the calendar (any past day). */
 export default function PeriodDay({ log, onChange, question = "Period today?" }: { log: DayLog; onChange: (patch: Partial<DayLog>) => void; question?: string }) {
   return (
     <div>
@@ -34,6 +34,27 @@ export default function PeriodDay({ log, onChange, question = "Period today?" }:
             <PainScale value={painLevel(log)} onChange={(n) => onChange({ painLevel: n, pain: undefined })} />
           </div>
         </div>
+            )}
+      <p className="mt-5 text-[14px] font-medium text-ink-2">Anything else? (optional)</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {CYCLE_SIGNS.filter((v) => !(log.period && v === OVULATION_TEST)).map((v) => {
+          const on = log.cycleSigns?.includes(v) ?? false;
+          return (
+            <Chip
+              key={v}
+              tone="petal"
+              selected={on}
+              onClick={() => onChange({ cycleSigns: on ? (log.cycleSigns ?? []).filter((x) => x !== v) : [...(log.cycleSigns ?? []), v] })}
+            >
+              {v}
+            </Chip>
+          );
+        })}
+      </div>
+      {log.cycleSigns?.includes(OVULATION_TEST) && (
+        <p className="mt-3 text-[13px] leading-relaxed text-ink-2">
+          Thanks. Petal will expect ovulation around the next day and your period about two weeks after.
+        </p>
       )}
     </div>
   );
